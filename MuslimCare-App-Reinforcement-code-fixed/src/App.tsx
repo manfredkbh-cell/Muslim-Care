@@ -7,6 +7,7 @@ import GrowthTree from "./screens/GrowthTree"
 import Home from "./screens/Home"
 import JournalEntry from "./screens/JournalEntry"
 import JournalDashboard from "./screens/JournalDashboard"
+import Login from "./screens/Login"
 import Programs from "./screens/Programs"
 import Tracker from "./screens/Tracker"
 
@@ -14,7 +15,12 @@ export type MainSection = "home" | "assess" | "tracker" | "journal" | "programs"
 type Screen = MainSection | "dashboard" | "challenge-details" | "journal-entry" | "growth-tree"
 
 export default function App() {
+  const [profileName, setProfileName] = useState<string | null>(null)
   const [screen, setScreen] = useState<Screen>("home")
+
+  if (profileName === null) {
+    return <Login onContinue={setProfileName} />
+  }
 
   const navigate = (nextScreen: Screen) => {
     setScreen(nextScreen)
@@ -78,7 +84,12 @@ export default function App() {
       <Programs onNavigate={(destination) => navigate(destination)} />
     )
   } else {
-    activeScreen = <Home onNavigate={(destination) => navigate(destination)} />
+    activeScreen = (
+      <Home
+        name={profileName}
+        onNavigate={(destination) => navigate(destination)}
+      />
+    )
   }
 
   return (

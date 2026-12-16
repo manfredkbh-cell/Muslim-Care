@@ -45,9 +45,19 @@ export const getStickerForSequence = (sequence: number) =>
   ]
 
 type RewardArchiveEntry = {
+  id: string
   createdAt: string
   status: "saved" | "draft"
   rewardId?: string
+}
+
+export type JournalProgressEntry = {
+  mode: "text" | "voice"
+  mood: string
+  energy: number
+  content: string
+  photos: { id: string; name: string; dataUrl: string }[]
+  audioDataUrl?: string
 }
 
 export type StickerProgress = {
@@ -72,6 +82,48 @@ const openDatabase = () =>
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
+
+export const saveJournalProgressEntry = async (
+  entry: JournalProgressEntry,
+) => {
+  const database = await openDatabase()
+  return new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(storeName, "readwrite")
+    const store = transaction.objectStore(storeName)
+    const request = store.getAll()
+
+    request.onsuccess = () => {
+      const savedCount = (request.result as RewardArchiveEntry[]).filter(
+        (savedEntry) => savedEntry.status === "saved",
+      ).length
+      const reward = getStickerForSequence(savedCount + 1)
+
+      store.put({
+        ...entry,
+        id: crypto.randomUUID(),
+        createdAt: new Date().toISOString(),
+        status: "saved",
+        rewardId: reward.id,
+        analysis: {
+          level: "steady",
+          title: "Thank you for checking in",
+          summary: "Your reflection has been saved to your private journal.",
+          encouragement: "Keep making space for honest reflection.",
+          signals: [],
+        },
+      })
+    }
+
+    transaction.oncomplete = () => {
+      database.close()
+      resolve()
+    }
+    transaction.onerror = () => {
+      database.close()
+      reject(transaction.error)
+    }
+  })
+}
 
 export const loadStickerProgress = async (): Promise<StickerProgress> => {
   const database = await openDatabase()

@@ -4,7 +4,13 @@ import { AppHeader, PrimaryNav } from './AppChrome'
 
 const asset = (name: string) => `/assets/${name}.svg`
 
-export default function Home({ onNavigate }: { onNavigate: (destination: MainSection) => void }) {
+export default function Home({
+  name,
+  onNavigate,
+}: {
+  name: string
+  onNavigate: (destination: MainSection) => void
+}) {
   const [checkedIn, setCheckedIn] = useState(false)
   const [selectedRhythm, setSelectedRhythm] = useState('Fajr reflection')
 
@@ -14,7 +20,7 @@ export default function Home({ onNavigate }: { onNavigate: (destination: MainSec
       <main className="core-main home-main">
         <section className="home-welcome">
           <span>FRIDAY • 18 SHAWWAL</span>
-          <h1>Assalamu alaikum, Amina</h1>
+          <h1>Assalamu alaikum, {name}</h1>
           <p>Your heart is building a steady rhythm. Keep today gentle and intentional.</p>
         </section>
 

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react"
+import { saveJournalProgressEntry } from "../lib/journalRewards"
 import "./journal-entry.css"
 
 const asset = (name: string) => `/assets/${name}.svg`
+const maxVoiceDuration = 30
 
 const moods = [
   { id: "sakinah", title: "Seeking Sakinah", description: "Serene repose" },
@@ -35,16 +37,162 @@ export default function JournalEntry({
     "#Gratitude",
   ])
   const [recording, setRecording] = useState(false)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null)
+  const [audioUrl, setAudioUrl] = useState("")
+  const [audioError, setAudioError] = useState("")
+  const [saveError, setSaveError] = useState("")
+  const [saving, setSaving] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [shared, setShared] = useState(false)
   const [images, setImages] = useState<JournalImage[]>([])
   const [imageError, setImageError] = useState("")
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const mediaStreamRef = useRef<MediaStream | null>(null)
+  const recordingStartedAtRef = useRef(0)
+  const audioUrlRef = useRef("")
   const imageInputRef = useRef<HTMLInputElement>(null)
   const imageUrlsRef = useRef<string[]>([])
 
   useEffect(() => {
-    return () => imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+    if (!recording) return
+
+    const interval = window.setInterval(() => {
+      setRecordingSeconds(
+        Math.min(
+          maxVoiceDuration,
+          Math.floor((Date.now() - recordingStartedAtRef.current) / 1000),
+        ),
+      )
+    }, 250)
+    const remainingDuration = Math.max(
+      0,
+      maxVoiceDuration * 1000 -
+        (Date.now() - recordingStartedAtRef.current),
+    )
+    const timeout = window.setTimeout(() => {
+      if (mediaRecorderRef.current?.state === "recording") {
+        mediaRecorderRef.current.stop()
+      }
+    }, remainingDuration)
+
+    return () => {
+      window.clearInterval(interval)
+      window.clearTimeout(timeout)
+    }
+  }, [recording])
+
+  useEffect(() => {
+    return () => {
+      const recorder = mediaRecorderRef.current
+      if (recorder && recorder.state !== "inactive") {
+        recorder.onstop = null
+        recorder.stop()
+      }
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+      imageUrlsRef.current.forEach((url) => URL.revokeObjectURL(url))
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+    }
   }, [])
+
+  const startRecording = async () => {
+    setAudioError("")
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setAudioError("Voice recording is not supported in this browser.")
+      return
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      mediaStreamRef.current = stream
+      const chunks: Blob[] = []
+      const recorder = new MediaRecorder(stream)
+      mediaRecorderRef.current = recorder
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) chunks.push(event.data)
+      }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        mediaStreamRef.current = null
+        if (chunks.length === 0) {
+          setAudioError("No audio was recorded. Please try again.")
+        } else {
+          const blob = new Blob(chunks, {
+            type: recorder.mimeType || "audio/webm",
+          })
+          const nextUrl = URL.createObjectURL(blob)
+          if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current)
+          audioUrlRef.current = nextUrl
+          setAudioBlob(blob)
+          setAudioUrl(nextUrl)
+        }
+        setRecordingSeconds(
+          Math.min(
+            maxVoiceDuration,
+            Math.ceil((Date.now() - recordingStartedAtRef.current) / 1000),
+          ),
+        )
+        setRecording(false)
+      }
+      recorder.start()
+      recordingStartedAtRef.current = Date.now()
+      setRecordingSeconds(0)
+      setRecording(true)
+    } catch (error) {
+      mediaStreamRef.current?.getTracks().forEach((track) => track.stop())
+      mediaStreamRef.current = null
+      setAudioError(
+        error instanceof Error
+          ? `Could not access your microphone: ${error.message}`
+          : "Could not access your microphone. Check its permission and try again.",
+      )
+    }
+  }
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current?.state === "recording") {
+      mediaRecorderRef.current.stop()
+    }
+  }
+
+  const readBlobAsDataUrl = (blob: Blob) =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => reject(reader.error)
+      reader.readAsDataURL(blob)
+    })
+
+  const saveReflection = async () => {
+    setSaving(true)
+    setSaveError("")
+    try {
+      const photos = await Promise.all(
+        images.map(async (image) => ({
+          id: image.id,
+          name: image.name,
+          dataUrl: await readBlobAsDataUrl(await (await fetch(image.url)).blob()),
+        })),
+      )
+      await saveJournalProgressEntry({
+        mode: audioBlob ? "voice" : "text",
+        mood,
+        energy: mood === "fatigued" ? 2 : 4,
+        content: reflection,
+        photos,
+        ...(audioBlob
+          ? { audioDataUrl: await readBlobAsDataUrl(audioBlob) }
+          : {}),
+      })
+      onSave()
+    } catch {
+      setSaveError(
+        "Your reflection could not be saved. Check that private browser storage is enabled and try again.",
+      )
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const addImages = (files: FileList | null) => {
     if (!files) return
@@ -193,15 +341,34 @@ export default function JournalEntry({
               <span>{reflection.length} chars</span>
               <button
                 type="button"
-                className={recording ? "recording" : ""}
-                onClick={() => setRecording((value) => !value)}
+                className={`voice-record-button${recording ? " recording" : ""}`}
+                onClick={() => (recording ? stopRecording() : void startRecording())}
+                aria-pressed={recording}
+                disabled={saving}
               >
                 <img src={asset("3a3c0")} alt="" />
-                {recording ? "Recording..." : "0:42 Note"}
+                {recording
+                  ? `Stop · 0:${String(recordingSeconds).padStart(2, "0")} / 0:30`
+                  : audioBlob
+                    ? `Record again · 0:${String(recordingSeconds).padStart(2, "0")}`
+                    : "Record voice · 0:30 max"}
                 <img src={asset("8b22e")} alt="" />
               </button>
             </div>
           </div>
+          {audioUrl && (
+            <audio
+              className="journal-voice-preview"
+              controls
+              src={audioUrl}
+              aria-label="Recorded voice reflection"
+            />
+          )}
+          {audioError && (
+            <p className="journal-entry-error" role="alert">
+              {audioError}
+            </p>
+          )}
           <textarea
             value={reflection}
             onChange={(event) => setReflection(event.target.value)}
@@ -286,9 +453,14 @@ export default function JournalEntry({
             </button>
           </div>
           <div className="entry-actions">
-            <button type="button" className="save-reflection" onClick={onSave}>
+            <button
+              type="button"
+              className="save-reflection"
+              onClick={() => void saveReflection()}
+              disabled={saving || recording}
+            >
               <img src={asset("6ca72")} alt="" />
-              Save &amp; Lock Reflection
+              {saving ? "Saving Reflection..." : "Save & Lock Reflection"}
             </button>
             <button
               type="button"
@@ -299,6 +471,11 @@ export default function JournalEntry({
               {shared ? "Shared Anonymously" : "Share with Mentor (Anonymous)"}
             </button>
           </div>
+          {saveError && (
+            <p className="journal-entry-error" role="alert">
+              {saveError}
+            </p>
+          )}
         </section>
 
         <section className="dua-card">

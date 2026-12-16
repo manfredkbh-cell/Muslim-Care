@@ -56,6 +56,7 @@ type JournalArchiveEntry = {
   energy: number
   content: string
   photos: ArchivedPhoto[]
+  audioDataUrl?: string
   analysis: WellnessAnalysis
   rewardId?: string
 }
@@ -150,22 +151,42 @@ const getEntryDayLabel = (createdAt: string) => {
   return new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(entryDate)
 }
 
+const containsPhrase = (content: string, phrase: string) => {
+  const escapedPhrase = phrase
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    .replace(/\s+/g, "\\s+")
+  return new RegExp(`(^|[^a-z])${escapedPhrase}(?=$|[^a-z])`, "i").test(
+    content,
+  )
+}
+
 const analyzeWellness = (
   content: string,
   selectedMood: string,
   selectedEnergy: number,
 ): WellnessAnalysis => {
-  const normalized = content.toLowerCase()
+  const normalized = content.toLowerCase().replace(/[’‘]/g, "'")
   const urgentPhrases = [
     "kill myself",
+    "take my own life",
+    "take my life",
     "end my life",
+    "end it all",
     "suicide",
+    "suicidal",
     "self harm",
+    "self-harm",
+    "selfharm",
     "hurt myself",
+    "harm myself",
+    "cut myself",
+    "die",
+    "died",
     "want to die",
     "wish i was dead",
     "wish i were dead",
     "better off dead",
+    "no reason to live",
     "don't want to live",
     "do not want to live",
     "can't go on",
@@ -186,12 +207,14 @@ const analyzeWellness = (
     "dying",
     "death",
     "dead",
+    "self injury",
+    "self-injury",
   ]
   const urgentSignals = urgentPhrases.filter((phrase) =>
-    normalized.includes(phrase),
+    containsPhrase(normalized, phrase),
   )
   const supportSignals = supportPhrases.filter((phrase) =>
-    normalized.includes(phrase),
+    containsPhrase(normalized, phrase),
   )
 
   if (urgentSignals.length > 0) {
@@ -1052,6 +1075,13 @@ export default function JournalDashboard({
                         </button>
                       </div>
                       {entry.content && <p>{entry.content}</p>}
+                      {entry.audioDataUrl && (
+                        <audio
+                          controls
+                          src={entry.audioDataUrl}
+                          aria-label="Recorded voice reflection"
+                        />
+                      )}
                       {entry.photos.length > 0 && (
                         <div className="archive-photo-grid">
                           {entry.photos.map((photo) => (

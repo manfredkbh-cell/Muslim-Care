@@ -87,8 +87,11 @@
 .entry-meta > div { gap: 8px; }
 .entry-meta button { gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgb(0 73 59 / 10%); color: #00493b; }
 .entry-meta button.recording { background: rgb(255 224 136 / 35%); }
+.entry-meta button:disabled { cursor: default; opacity: .6; }
 .entry-meta button img:first-child { width: 8.167px; height: 11.083px; }
 .entry-meta button img:last-child { width: 10px; height: 10px; }
+.journal-voice-preview { width: 100%; height: 40px; }
+.journal-entry-error { color: #8a3b2f; font-family: 'Outfit:Medium'; font-size: 11px; line-height: 16px; }
 .entry-card textarea { width: 100%; min-height: 130px; resize: vertical; background: transparent; color: #191c1c; font-size: 16px; line-height: 26px; outline: none; }
 .journal-images { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px dashed rgb(0 73 59 / 22%); border-radius: 12px; background: rgb(242 244 243 / 65%); }
 .journal-images-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -121,6 +124,7 @@
 .entry-actions button { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; }
 .save-reflection { padding: 14px 16px; border-radius: 12px; background: #0e6251; color: white; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%); font-family: 'Outfit:SemiBold'; font-size: 14px; line-height: 20px; letter-spacing: .28px; }
 .save-reflection img { width: 13.333px; height: 17.5px; }
+.save-reflection:disabled { cursor: wait; opacity: .7; }
 .mentor-share { padding: 10px 16px; border-radius: 12px; background: #eceeed; color: #3f4945; font-family: 'Outfit:Medium'; font-size: 12px; line-height: 16px; letter-spacing: .36px; }
 .mentor-share.shared { color: #00493b; background: rgb(167 241 219 / 30%); }
 .mentor-share img { width: 16.5px; height: 12px; }
