@@ -1,0 +1,10 @@
+{
+  "description": "A website that shares useful information and resources with visitors through a clear, accessible online experience.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

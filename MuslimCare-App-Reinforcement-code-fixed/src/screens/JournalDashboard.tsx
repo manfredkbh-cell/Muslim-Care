@@ -1,0 +1,1083 @@
+import { useEffect, useRef, useState } from "react"
+import type { MainSection } from "../App"
+import {
+  getStickerForSequence,
+  type EncouragementSticker,
+} from "../lib/journalRewards"
+import { PrimaryNav } from "./AppChrome"
+import "./journal-dashboard.css"
+
+const asset = (name: string, extension = "svg") =>
+  `/assets/${name}.${extension}`
+
+type CaptureTab = "text" | "voice" | "photo"
+
+const moods = [
+  { label: "Alhamdulillah", icon: "0d301" },
+  { label: "Sakinah (Calm)", icon: "7b4fb" },
+  { label: "Seeking Hope", icon: "70771" },
+  { label: "Fatigued", icon: "33f66" },
+]
+
+const defaultReflection = `Alhamdulillah, took 10 minutes after Dhuhr to step away from my laptop. The 4-7-8 breathing calmed my racing mind, and reciting Surah Ad-Duha reminded me that difficult moments are only temporary seasons of growth.`
+const voiceTranscript =
+  "It gave me clarity to handle the team tension with patience today..."
+const voiceBars = [11, 21, 15, 25, 17, 28, 22, 13, 20, 24, 17, 27, 11, 18, 14]
+const maxImageSize = 10 * 1024 * 1024
+
+type ReflectionImage = {
+  id: string
+  name: string
+  url: string
+}
+
+type WellnessLevel = "steady" | "support" | "urgent"
+
+type WellnessAnalysis = {
+  level: WellnessLevel
+  title: string
+  summary: string
+  encouragement: string
+  signals: string[]
+}
+
+type ArchivedPhoto = {
+  id: string
+  name: string
+  dataUrl: string
+}
+
+type JournalArchiveEntry = {
+  id: string
+  createdAt: string
+  mode: CaptureTab
+  status: "saved" | "draft"
+  mood: string
+  energy: number
+  content: string
+  photos: ArchivedPhoto[]
+  analysis: WellnessAnalysis
+  rewardId?: string
+}
+
+const archiveDatabaseName = "muslimcare-journal"
+const archiveStoreName = "entries"
+
+const openArchiveDatabase = () =>
+  new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(archiveDatabaseName, 1)
+    request.onupgradeneeded = () => {
+      const database = request.result
+      if (!database.objectStoreNames.contains(archiveStoreName)) {
+        database.createObjectStore(archiveStoreName, { keyPath: "id" })
+      }
+    }
+    request.onsuccess = () => resolve(request.result)
+    request.onerror = () => reject(request.error)
+  })
+
+const loadArchiveEntries = async () => {
+  const database = await openArchiveDatabase()
+  return new Promise<JournalArchiveEntry[]>((resolve, reject) => {
+    const transaction = database.transaction(archiveStoreName, "readonly")
+    const request = transaction.objectStore(archiveStoreName).getAll()
+    request.onsuccess = () => {
+      const entries = (request.result as JournalArchiveEntry[]).map(
+        (entry) => ({
+          ...entry,
+          analysis: analyzeWellness(entry.content, entry.mood, entry.energy),
+        }),
+      )
+      resolve(
+        entries.sort(
+          (first, second) =>
+            new Date(second.createdAt).getTime() -
+            new Date(first.createdAt).getTime(),
+        ),
+      )
+    }
+    request.onerror = () => reject(request.error)
+    transaction.oncomplete = () => database.close()
+  })
+}
+
+const storeArchiveEntry = async (entry: JournalArchiveEntry) => {
+  const database = await openArchiveDatabase()
+  return new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(archiveStoreName, "readwrite")
+    transaction.objectStore(archiveStoreName).put(entry)
+    transaction.oncomplete = () => {
+      database.close()
+      resolve()
+    }
+    transaction.onerror = () => reject(transaction.error)
+  })
+}
+
+const removeArchiveEntry = async (id: string) => {
+  const database = await openArchiveDatabase()
+  return new Promise<void>((resolve, reject) => {
+    const transaction = database.transaction(archiveStoreName, "readwrite")
+    transaction.objectStore(archiveStoreName).delete(id)
+    transaction.oncomplete = () => {
+      database.close()
+      resolve()
+    }
+    transaction.onerror = () => reject(transaction.error)
+  })
+}
+
+const readImage = (file: File) =>
+  new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+
+const getEntryDayLabel = (createdAt: string) => {
+  const entryDate = new Date(createdAt)
+  const today = new Date()
+  const yesterday = new Date()
+  yesterday.setDate(today.getDate() - 1)
+  const isSameDay = (first: Date, second: Date) =>
+    first.getFullYear() === second.getFullYear() &&
+    first.getMonth() === second.getMonth() &&
+    first.getDate() === second.getDate()
+
+  if (isSameDay(entryDate, today)) return "Today"
+  if (isSameDay(entryDate, yesterday)) return "Yesterday"
+  return new Intl.DateTimeFormat("en-GB", { weekday: "long" }).format(entryDate)
+}
+
+const analyzeWellness = (
+  content: string,
+  selectedMood: string,
+  selectedEnergy: number,
+): WellnessAnalysis => {
+  const normalized = content.toLowerCase()
+  const urgentPhrases = [
+    "kill myself",
+    "end my life",
+    "suicide",
+    "self harm",
+    "hurt myself",
+    "want to die",
+    "wish i was dead",
+    "wish i were dead",
+    "better off dead",
+    "don't want to live",
+    "do not want to live",
+    "can't go on",
+    "cannot go on",
+    "not safe",
+  ]
+  const supportPhrases = [
+    "hopeless",
+    "worthless",
+    "can't cope",
+    "cannot cope",
+    "overwhelmed",
+    "panic",
+    "depressed",
+    "very anxious",
+    "alone",
+    "exhausted",
+    "dying",
+    "death",
+    "dead",
+  ]
+  const urgentSignals = urgentPhrases.filter((phrase) =>
+    normalized.includes(phrase),
+  )
+  const supportSignals = supportPhrases.filter((phrase) =>
+    normalized.includes(phrase),
+  )
+
+  if (urgentSignals.length > 0) {
+    return {
+      level: "urgent",
+      title: "Please reach out for immediate support",
+      summary:
+        "Some words in this entry may point to immediate safety concerns. This automated check cannot assess your safety or provide a diagnosis.",
+      encouragement:
+        "You deserve support and do not have to carry this alone. Contact emergency services now if you may act on these thoughts, or ask someone you trust to stay with you.",
+      signals: ["Language suggesting immediate distress"],
+    }
+  }
+
+  if (
+    supportSignals.length > 0 ||
+    selectedEnergy <= 2 ||
+    selectedMood === "Fatigued"
+  ) {
+    const signals = [
+      ...(supportSignals.length > 0 ? ["Words associated with distress"] : []),
+      ...(selectedEnergy <= 2 ? ["Low reported energy"] : []),
+      ...(selectedMood === "Fatigued" ? ["Fatigued heart state"] : []),
+    ]
+    return {
+      level: "support",
+      title: "Extra support may be helpful",
+      summary:
+        "This entry includes signals that can accompany a difficult period. It does not mean anything is wrong with you, and this simulated check is not a clinical assessment.",
+      encouragement:
+        "Be gentle with yourself today. Consider sharing how you feel with someone you trust and arranging a conversation with a qualified therapist or your GP.",
+      signals,
+    }
+  }
+
+  return {
+    level: "steady",
+    title: "Your reflection appears steady",
+    summary:
+      "No clear high-distress signals were found in this entry. This is only a simulated check and cannot determine your mental-health status.",
+    encouragement:
+      "Keep noticing your emotions, energy, and patterns with compassion. Reaching out for support is always welcome, even when things feel manageable.",
+    signals: ["No high-distress signals detected"],
+  }
+}
+
+export default function JournalDashboard({
+  onNavigate,
+  onOpenGrowthTree,
+}: {
+  onNavigate: (destination: MainSection) => void
+  onOpenGrowthTree?: () => void
+}) {
+  const [activeTab, setActiveTab] = useState<CaptureTab>("text")
+  const [breathingDone, setBreathingDone] = useState(true)
+  const [adhkarDone, setAdhkarDone] = useState(true)
+  const [mood, setMood] = useState("Alhamdulillah")
+  const [energy, setEnergy] = useState(4)
+  const [reflection, setReflection] = useState(defaultReflection)
+  const [voiceNote, setVoiceNote] = useState(true)
+  const [voicePaused, setVoicePaused] = useState(false)
+  const [voicePlaying, setVoicePlaying] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [drafted, setDrafted] = useState(false)
+  const [showNotice, setShowNotice] = useState(false)
+  const [images, setImages] = useState<ReflectionImage[]>([])
+  const [imageError, setImageError] = useState("")
+  const [archive, setArchive] = useState<JournalArchiveEntry[]>([])
+  const [archiveError, setArchiveError] = useState("")
+  const [archiveLoading, setArchiveLoading] = useState(true)
+  const [archiveOpen, setArchiveOpen] = useState(false)
+  const [rewardNotice, setRewardNotice] = useState<EncouragementSticker | null>(
+    null,
+  )
+  const imageInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    void loadArchiveEntries()
+      .then(setArchive)
+      .catch(() =>
+        setArchiveError(
+          "The private archive is unavailable in this browser session.",
+        ),
+      )
+      .finally(() => setArchiveLoading(false))
+  }, [])
+
+  const addImages = async (files: FileList | null) => {
+    if (!files) return
+
+    const availableSlots = Math.max(0, 4 - images.length)
+    const selectedFiles = Array.from(files).slice(0, availableSlots)
+    const validFiles = selectedFiles.filter(
+      (file) => file.type.startsWith("image/") && file.size <= maxImageSize,
+    )
+
+    if (availableSlots === 0) {
+      setImageError("You can attach up to 4 images.")
+      return
+    }
+
+    if (validFiles.length !== selectedFiles.length) {
+      setImageError("Choose image files smaller than 10 MB.")
+    } else if (files.length > availableSlots) {
+      setImageError("Only the first 4 images were added.")
+    } else {
+      setImageError("")
+    }
+
+    const nextImages = await Promise.all(
+      validFiles.map(async (file) => ({
+        id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
+        name: file.name,
+        url: await readImage(file),
+      })),
+    )
+
+    setImages((current) => [...current, ...nextImages])
+    if (imageInputRef.current) imageInputRef.current.value = ""
+  }
+
+  const removeImage = (image: ReflectionImage) => {
+    setImages((current) => current.filter((item) => item.id !== image.id))
+    setImageError("")
+  }
+
+  const saveEntry = async (status: "saved" | "draft") => {
+    const content =
+      activeTab === "voice"
+        ? voiceNote
+          ? voiceTranscript
+          : ""
+        : activeTab === "text"
+          ? reflection
+          : ""
+    const savedEntryCount = archive.filter(
+      (archiveEntry) => archiveEntry.status === "saved",
+    ).length
+    const reward =
+      status === "saved" ? getStickerForSequence(savedEntryCount + 1) : null
+    const entry: JournalArchiveEntry = {
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      mode: activeTab,
+      status,
+      mood,
+      energy,
+      content,
+      photos:
+        activeTab === "photo"
+          ? images.map((image) => ({
+              id: image.id,
+              name: image.name,
+              dataUrl: image.url,
+            }))
+          : [],
+      analysis: analyzeWellness(content, mood, energy),
+      rewardId: reward?.id,
+    }
+
+    try {
+      await storeArchiveEntry(entry)
+      setArchive((current) => [entry, ...current])
+      setArchiveError("")
+      setSaved(status === "saved")
+      setDrafted(status === "draft")
+      setRewardNotice(reward)
+    } catch {
+      setArchiveError(
+        "This entry could not be saved. Check that private browser storage is enabled and try again.",
+      )
+    }
+  }
+
+  const deleteEntry = async (id: string) => {
+    try {
+      await removeArchiveEntry(id)
+      setArchive((current) => current.filter((entry) => entry.id !== id))
+      setArchiveError("")
+    } catch {
+      setArchiveError("This entry could not be removed. Please try again.")
+    }
+  }
+
+  const wordCount = reflection.trim()
+    ? reflection.trim().split(/\s+/).length
+    : 0
+  const savedArchive = archive.filter((entry) => entry.status === "saved")
+  const todaySavedCount = savedArchive.filter(
+    (entry) => getEntryDayLabel(entry.createdAt) === "Today",
+  ).length
+  const journalingDays = new Set(
+    savedArchive.map((entry) => new Date(entry.createdAt).toDateString()),
+  ).size
+  const typeCounts = (["text", "voice", "photo"] as CaptureTab[]).map(
+    (type) => ({
+      type,
+      count: savedArchive.filter((entry) => entry.mode === type).length,
+    }),
+  )
+  const dailyProgress = Math.min((todaySavedCount / 3) * 100, 100)
+
+  return (
+    <div className="journal-dashboard">
+      <header className="jd-header">
+        <div className="jd-brand-col">
+          <div className="jd-brand-title">
+            <img src={asset("c5465")} alt="" />
+            <strong>MuslimCare • Journal</strong>
+          </div>
+          <small>
+            <img src={asset("9daf3")} alt="" />
+            London, UK • Shafi&apos;i
+          </small>
+        </div>
+        <div className="jd-header-actions">
+          <button
+            type="button"
+            aria-label="Notifications"
+            onClick={() => setShowNotice((value) => !value)}
+          >
+            <img src={asset("4980d")} alt="" />
+          </button>
+          <button type="button" className="jd-avatar" aria-label="Open profile">
+            <img src={asset("59e02")} alt="" />
+          </button>
+          {showNotice && (
+            <div className="jd-notice">
+              Your evening adhkar is scheduled for Maghrib.
+            </div>
+          )}
+        </div>
+      </header>
+
+      <main className="jd-main">
+        <div className="jd-links">
+          <button type="button" onClick={() => onNavigate("tracker")}>
+            <img src={asset("c4d22")} alt="" />
+            Challenges
+          </button>
+          {onOpenGrowthTree && (
+            <button
+              type="button"
+              className="jd-growth-tree-pill"
+              onClick={onOpenGrowthTree}
+            >
+              <span>Growth Tree (Lvl 4)</span>
+              <img src={asset("900f6")} alt="" />
+            </button>
+          )}
+        </div>
+
+        <section className="jd-intro">
+          <h1>Well-being Journal</h1>
+          <p>
+            Track your daily inner growth and healing in a calm, focused space.
+          </p>
+          <div className="jd-context-bar">
+            <span className="jd-date-pill">
+              <img src={asset("5540d")} alt="" />
+              Friday, 24 Oct • Post-Asr
+            </span>
+            <div className="jd-pillar-pills">
+              <span className="pill-physical">Physical</span>
+              <span className="pill-psychological">Psychological</span>
+              <span className="pill-social">Social</span>
+              <span className="pill-spiritual">Spiritual</span>
+            </div>
+          </div>
+        </section>
+
+        <div
+          className="jd-mode-switcher"
+          role="tablist"
+          aria-label="Journal input mode"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "text"}
+            className={activeTab === "text" ? "active" : ""}
+            onClick={() => setActiveTab("text")}
+          >
+            <img src={asset("97d13")} alt="" />
+            <span>Text</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "voice"}
+            className={activeTab === "voice" ? "active" : ""}
+            onClick={() => setActiveTab("voice")}
+          >
+            <img src={asset("81615")} alt="" />
+            <span>Voice</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "photo"}
+            className={activeTab === "photo" ? "active" : ""}
+            onClick={() => setActiveTab("photo")}
+          >
+            <img src="/assets/journal-add-image.svg" alt="" />
+            <span>Photo</span>
+          </button>
+        </div>
+        <p className="jd-mode-hint">
+          Switch tabs anytime to capture thoughts your way without clutter.
+        </p>
+
+        <section className="composer-card">
+          <div className="daily-muhasabah-prompt">
+            <img src={asset("1869b")} alt="" />
+            <div>
+              <strong>DAILY MUHASABAH</strong>
+              <p>
+                Where did you perceive ease or divine mercy amidst your routine
+                today?
+              </p>
+            </div>
+          </div>
+
+          <div className="heart-state-block">
+            <div className="heart-state-row">
+              <span>Heart State</span>
+              <div
+                className="energy-stars"
+                aria-label={`Energy ${energy} of 5`}
+              >
+                <small>Energy</small>
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button
+                    type="button"
+                    onClick={() => setEnergy(value)}
+                    key={value}
+                    aria-label={`Set energy ${value} out of 5`}
+                  >
+                    <img
+                      src={asset(value <= energy ? "b522b" : "70fd6")}
+                      alt=""
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mood-chips-scroll">
+              {moods.map((item) => (
+                <button
+                  type="button"
+                  className={mood === item.label ? "active" : ""}
+                  onClick={() => setMood(item.label)}
+                  key={item.label}
+                >
+                  <img src={asset(item.icon)} alt="" />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {activeTab === "text" && (
+            <div className="composer-text-pane">
+              <textarea
+                value={reflection}
+                onChange={(event) => {
+                  setReflection(event.target.value)
+                  setSaved(false)
+                  setDrafted(false)
+                }}
+                aria-label="Daily reflection"
+              />
+              <div className="composer-text-meta">
+                <span>{wordCount} words</span>
+                <span>
+                  <img src={asset("712bb")} alt="" />
+                  End-to-end Encrypted
+                </span>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "voice" && (
+            <div className="composer-voice-pane">
+              {voiceNote ? (
+                <div
+                  className="voice-capture"
+                  aria-label="Voice journal recording"
+                >
+                  <div className="voice-capture-head">
+                    <span>
+                      <i />
+                      <strong>
+                        {voicePaused
+                          ? "Recording paused"
+                          : "Listening... (Whisper AI Transcribing)"}
+                      </strong>
+                    </span>
+                    <em>
+                      <img src={asset("0bc4f")} alt="" />
+                      00:14
+                    </em>
+                  </div>
+                  <div
+                    className={voicePaused ? "voice-wave paused" : "voice-wave"}
+                    aria-hidden="true"
+                  >
+                    {voiceBars.map((height, index) => (
+                      <i key={index} style={{ height }} />
+                    ))}
+                  </div>
+                  <div className="voice-controls">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setVoiceNote(false)
+                        setVoicePaused(false)
+                      }}
+                    >
+                      <img src={asset("092a1")} alt="" />
+                      Discard
+                    </button>
+                    <span>
+                      <button
+                        type="button"
+                        className="pause-voice"
+                        onClick={() => setVoicePaused((value) => !value)}
+                      >
+                        <img src={asset("bca23")} alt="" />
+                        {voicePaused ? "Resume" : "Pause"}
+                      </button>
+                      <button
+                        type="button"
+                        className="finish-voice"
+                        onClick={() => setVoicePaused(true)}
+                      >
+                        <img src={asset("d17f4")} alt="" />
+                        Done Speaking
+                      </button>
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="voice-restart-btn"
+                  onClick={() => {
+                    setVoiceNote(true)
+                    setVoicePaused(false)
+                  }}
+                >
+                  <img src={asset("81615")} alt="" />
+                  Start Voice Reflection
+                </button>
+              )}
+              {voiceNote && (
+                <>
+                  <p className="live-transcript">
+                    {voiceTranscript}
+                    <i />
+                  </p>
+                  <div className="voice-note-summary">
+                    <span>
+                      <img src={asset("81615")} alt="" />
+                      Spoken entry • 07:15 AM (98% accuracy)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setVoicePlaying((value) => !value)}
+                    >
+                      <img src={asset("869b1")} alt="" />
+                      {voicePlaying ? "Pause (0:14)" : "Play (0:14)"}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {activeTab === "photo" && (
+            <div className="jd-image-attachments">
+              <div className="jd-image-heading">
+                <span>
+                  <img src="/assets/journal-add-image.svg" alt="" />
+                  <span>
+                    <strong>Add images to this reflection</strong>
+                    <small>
+                      {images.length
+                        ? `${images.length} of 4 attached`
+                        : "Photos stay with your private journal entry"}
+                    </small>
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={images.length >= 4}
+                >
+                  <img src="/assets/journal-add-image.svg" alt="" />
+                  Add image
+                </button>
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  onChange={(event) => void addImages(event.target.files)}
+                  aria-label="Choose reflection images"
+                />
+              </div>
+              {images.length > 0 && (
+                <div className="jd-image-grid">
+                  {images.map((image) => (
+                    <figure key={image.id}>
+                      <img src={image.url} alt={image.name} />
+                      <figcaption>{image.name}</figcaption>
+                      <button
+                        type="button"
+                        onClick={() => removeImage(image)}
+                        aria-label={`Remove ${image.name}`}
+                      >
+                        <img src={asset("092a1")} alt="" />
+                      </button>
+                    </figure>
+                  ))}
+                </div>
+              )}
+              {imageError && (
+                <p className="jd-image-error" role="alert">
+                  {imageError}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="linked-badges-block">
+            <span>Linked to Today&apos;s Practices:</span>
+            <div>
+              <span className="linked-badge-green">
+                <img src={asset("3d9df")} alt="" />
+                Box Breathing (8m completed)
+              </span>
+              <span className="linked-badge-gold">
+                <img src={asset("62bc5")} alt="" />
+                Morning Adhkar (Done)
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="sync-button"
+            onClick={() => void saveEntry("saved")}
+          >
+            <img src={asset("bc582")} alt="" />
+            {saved ? "Journal Entry Saved" : "Save Journal Entry"}
+          </button>
+          <button
+            type="button"
+            className="save-draft"
+            onClick={() => void saveEntry("draft")}
+          >
+            {drafted ? "Draft Saved" : "Save as Draft"}
+          </button>
+          {rewardNotice && (
+            <div className="journal-reward-notice" role="status">
+              <span className={`reward-sticker ${rewardNotice.tone}`}>
+                <img src={asset(rewardNotice.icon)} alt="" />
+              </span>
+              <span>
+                <small>GROWTH TREE STICKER EARNED</small>
+                <strong>{rewardNotice.name}</strong>
+                <p>{rewardNotice.message}</p>
+              </span>
+              {onOpenGrowthTree && (
+                <button type="button" onClick={onOpenGrowthTree}>
+                  View tree
+                </button>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="linked-practices-card">
+          <div className="linked-practices-head">
+            <div>
+              <img src={asset("5d330")} alt="" />
+              <h2>Today&apos;s Linked Practices</h2>
+            </div>
+            <span>Active</span>
+          </div>
+          <div className="linked-practices-list">
+            <button
+              type="button"
+              onClick={() => setBreathingDone((value) => !value)}
+            >
+              <span className="practice-badge-icon green">
+                <img src={asset("c37c6")} alt="" />
+              </span>
+              <span className="practice-row-copy">
+                <strong>Guided Box Breathing</strong>
+                <small>8 min • Calm: 2.0 → 4.5</small>
+              </span>
+              <img
+                className={
+                  breathingDone ? "practice-check done" : "practice-check"
+                }
+                src={asset("f9c84")}
+                alt=""
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAdhkarDone((value) => !value)}
+            >
+              <span className="practice-badge-icon gold">
+                <img src={asset("6a810")} alt="" />
+              </span>
+              <span className="practice-row-copy">
+                <strong>Morning &amp; Evening Adhkar</strong>
+                <small>
+                  {adhkarDone ? "100% completed today" : "Scheduled for today"}
+                </small>
+              </span>
+              <img
+                className={
+                  adhkarDone ? "practice-check done" : "practice-check"
+                }
+                src={asset("f9c84")}
+                alt=""
+              />
+            </button>
+          </div>
+        </section>
+
+        <aside className="journal-affirmation">
+          <img src={asset("3be82")} alt="" />
+          <div>
+            <blockquote>
+              “Verily, in the remembrance of Allah do hearts find rest.”
+            </blockquote>
+            <small>— Surah Ar-Ra&apos;d (13:28)</small>
+          </div>
+        </aside>
+
+        <button
+          type="button"
+          className="archive-spotlight-button"
+          aria-expanded={archiveOpen}
+          aria-controls="journal-archive-panel"
+          onClick={() => setArchiveOpen((value) => !value)}
+        >
+          <span className="archive-spotlight-icon">
+            <img src={asset("19a14")} alt="" />
+          </span>
+          <span className="archive-spotlight-copy">
+            <small>YOUR REFLECTION JOURNEY</small>
+            <strong>
+              {archiveOpen ? "Close Journal Archive" : "Open Journal Progress"}
+            </strong>
+            <span>
+              {archive.length
+                ? `${archive.length} entries saved on this device`
+                : "Your entries, insights, and Growth Tree rewards"}
+            </span>
+          </span>
+          <span className="archive-spotlight-count">{archive.length}</span>
+        </button>
+
+        {archiveOpen && (
+          <section
+            className="journal-archive"
+            id="journal-archive-panel"
+            aria-labelledby="archive-title"
+          >
+            <div className="archive-heading">
+              <div>
+                <span className="archive-eyebrow">
+                  PRIVATE ON-DEVICE ARCHIVE
+                </span>
+                <h2 id="archive-title">Your Journal Journey</h2>
+                <p>
+                  Saved text, voice transcripts, and photos remain in this
+                  browser.
+                </p>
+              </div>
+              <span className="archive-count">{archive.length}</span>
+            </div>
+
+            <div className="archive-progress-overview">
+              <div className="archive-progress-stats">
+                <span>
+                  <strong>{todaySavedCount}</strong>
+                  <small>Saved today</small>
+                </span>
+                <span>
+                  <strong>{savedArchive.length}</strong>
+                  <small>Total saved</small>
+                </span>
+                <span>
+                  <strong>{journalingDays}</strong>
+                  <small>Journal days</small>
+                </span>
+              </div>
+              <div className="archive-daily-progress">
+                <div>
+                  <strong>Today&apos;s reflection progress</strong>
+                  <span>{todaySavedCount} of 3 gentle check-ins</span>
+                </div>
+                <div className="archive-progress-track" aria-hidden="true">
+                  <i style={{ width: `${dailyProgress}%` }} />
+                </div>
+              </div>
+              <div className="archive-type-summary">
+                {typeCounts.map((item) => (
+                  <span className={item.type} key={item.type}>
+                    <strong>{item.count}</strong>
+                    {item.type}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            {archiveError && (
+              <p className="archive-error" role="alert">
+                {archiveError}
+              </p>
+            )}
+
+            {archiveLoading ? (
+              <p className="archive-empty">Opening your private archive…</p>
+            ) : archive.length === 0 ? (
+              <div className="archive-empty">
+                <strong>Your saved reflections will appear here.</strong>
+                <span>
+                  Choose Text, Voice, or Photo above, then save an entry.
+                </span>
+              </div>
+            ) : (
+              <>
+                <article
+                  className={`wellness-check ${archive[0].analysis.level}`}
+                >
+                  <div className="wellness-check-title">
+                    <span>SIMULATED AI WELL-BEING CHECK</span>
+                    <small>Latest entry</small>
+                  </div>
+                  <h3>{archive[0].analysis.title}</h3>
+                  <p>{archive[0].analysis.summary}</p>
+                  <ul>
+                    {archive[0].analysis.signals.map((signal) => (
+                      <li key={signal}>{signal}</li>
+                    ))}
+                  </ul>
+                  <blockquote>{archive[0].analysis.encouragement}</blockquote>
+                  <p className="wellness-disclaimer">
+                    Not medical advice or a diagnosis. A trained professional
+                    can understand context that this automated check cannot.
+                  </p>
+                </article>
+
+                {archive[0].analysis.level !== "steady" && (
+                  <section className="professional-support">
+                    <div className="support-heading">
+                      <span>PROFESSIONAL SUPPORT</span>
+                      <h3>You deserve care from a real person</h3>
+                      <p>
+                        These starting points can help you find confidential,
+                        qualified support.
+                      </p>
+                    </div>
+                    {archive[0].analysis.level === "urgent" && (
+                      <div className="urgent-support" role="alert">
+                        <strong>If you may be in immediate danger</strong>
+                        <p>
+                          Call 999 or go to A&amp;E. In the UK and ROI, call
+                          Samaritans free on <a href="tel:116123">116 123</a>.
+                          If you are elsewhere, contact your local emergency or
+                          crisis service.
+                        </p>
+                      </div>
+                    )}
+                    <div className="support-list">
+                      <a
+                        href="https://www.nhs.uk/service-search/mental-health/find-an-NHS-talking-therapies-service/"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <span className="support-number">01</span>
+                        <span>
+                          <strong>NHS Talking Therapies</strong>
+                          <small>
+                            Self-refer for anxiety, stress, or low mood in
+                            England
+                          </small>
+                        </span>
+                        <b aria-hidden="true">→</b>
+                      </a>
+                      <a
+                        href="https://www.bacp.co.uk/search/Therapists"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <span className="support-number">02</span>
+                        <span>
+                          <strong>Find a qualified therapist</strong>
+                          <small>
+                            Search the BACP directory and ask about
+                            faith-sensitive care
+                          </small>
+                        </span>
+                        <b aria-hidden="true">→</b>
+                      </a>
+                      <div className="support-option">
+                        <span className="support-number">03</span>
+                        <span>
+                          <strong>Your GP or primary-care clinician</strong>
+                          <small>
+                            Discuss how you have been feeling and request local
+                            options
+                          </small>
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+                )}
+
+                <div className="archive-list">
+                  {archive.map((entry) => (
+                    <article className="archive-entry" key={entry.id}>
+                      <div className="archive-entry-head">
+                        <div>
+                          <div className="archive-entry-labels">
+                            <span className={`entry-mode ${entry.mode}`}>
+                              {entry.mode} entry
+                            </span>
+                            <span className="entry-day">
+                              {getEntryDayLabel(entry.createdAt)}
+                            </span>
+                          </div>
+                          <time dateTime={entry.createdAt}>
+                            {new Intl.DateTimeFormat("en-GB", {
+                              weekday: "long",
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            }).format(new Date(entry.createdAt))}
+                          </time>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void deleteEntry(entry.id)}
+                          aria-label={`Delete ${entry.mode} journal entry`}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                      {entry.content && <p>{entry.content}</p>}
+                      {entry.photos.length > 0 && (
+                        <div className="archive-photo-grid">
+                          {entry.photos.map((photo) => (
+                            <img
+                              src={photo.dataUrl}
+                              alt={photo.name}
+                              key={photo.id}
+                            />
+                          ))}
+                        </div>
+                      )}
+                      <div className="archive-entry-meta">
+                        <span>{entry.mood}</span>
+                        <span>Energy {entry.energy}/5</span>
+                        <span>{entry.status}</span>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+      </main>
+
+      <PrimaryNav active="journal" onNavigate={onNavigate} />
+    </div>
+  )
+}
