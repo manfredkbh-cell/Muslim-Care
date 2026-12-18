@@ -560,6 +560,7 @@ export default function JournalDashboard({
     ? reflection.trim().split(/\s+/).length
     : 0
   const savedArchive = archive.filter((entry) => entry.status === "saved")
+  const journalTreeLevel = Math.min(Math.floor((savedArchive.length * 15) / 125) + 1, 7)
   const todaySavedCount = savedArchive.filter(
     (entry) => getEntryDayLabel(entry.createdAt) === "Today",
   ).length
@@ -959,7 +960,7 @@ export default function JournalDashboard({
             <span className="jd-growth-tree-copy">
               <small>SPIRITUAL GROWTH</small>
               <strong>Open Growth Tree</strong>
-              <span>Level 4 • View your journal rewards</span>
+              <span>Level {journalTreeLevel} • View your journal rewards</span>
             </span>
             <span className="jd-growth-tree-arrow">
               <img src={asset("900f6")} alt="" />
@@ -1194,3 +1195,4 @@ export default function JournalDashboard({
     </div>
   )
 }
+
