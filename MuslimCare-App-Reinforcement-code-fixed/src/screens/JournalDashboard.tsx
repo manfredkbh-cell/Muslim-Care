@@ -13,6 +13,36 @@ const asset = (name: string, extension = "svg") =>
 
 type CaptureTab = "text" | "voice" | "photo"
 
+type SpeechRecognitionResultLike = {
+  isFinal: boolean
+  0: { transcript: string }
+}
+
+type SpeechRecognitionEventLike = Event & {
+  resultIndex: number
+  results: ArrayLike<SpeechRecognitionResultLike>
+}
+
+type SpeechRecognitionLike = {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null
+  onerror: ((event: Event & { error?: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike
+
+declare global {
+  interface Window {
+    SpeechRecognition?: SpeechRecognitionConstructor
+    webkitSpeechRecognition?: SpeechRecognitionConstructor
+  }
+}
+
 const defaultReflection = `Alhamdulillah, took 10 minutes after Dhuhr to step away from my laptop. The 4-7-8 breathing calmed my racing mind, and reciting Surah Ad-Duha reminded me that difficult moments are only temporary seasons of growth.`
 const voiceBars = [11, 21, 15, 25, 17, 28, 22, 13, 20, 24, 17, 27, 11, 18, 14]
 const maxImageSize = 10 * 1024 * 1024
@@ -263,6 +293,8 @@ export default function JournalDashboard({
   const [voiceAudioDataUrl, setVoiceAudioDataUrl] = useState("")
   const [voiceAudioUrl, setVoiceAudioUrl] = useState("")
   const [voiceError, setVoiceError] = useState("")
+  const [voiceTranscript, setVoiceTranscript] = useState("")
+  const [voiceInterimTranscript, setVoiceInterimTranscript] = useState("")
   const [saved, setSaved] = useState(false)
   const [saveInProgress, setSaveInProgress] = useState(false)
   const [drafted, setDrafted] = useState(false)
@@ -281,6 +313,7 @@ export default function JournalDashboard({
   const voiceStreamRef = useRef<MediaStream | null>(null)
   const voiceAudioUrlRef = useRef("")
   const voiceStartedAtRef = useRef(0)
+  const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null)
 
   useEffect(() => {
     void loadArchiveEntries()
@@ -303,11 +336,17 @@ export default function JournalDashboard({
 
   useEffect(() => () => {
     if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop()
+    if (speechRecognitionRef.current) speechRecognitionRef.current.stop()
     voiceStreamRef.current?.getTracks().forEach((track) => track.stop())
     if (voiceAudioUrlRef.current) URL.revokeObjectURL(voiceAudioUrlRef.current)
   }, [])
 
   const stopVoiceRecording = () => {
+    if (speechRecognitionRef.current) {
+      speechRecognitionRef.current.stop()
+      speechRecognitionRef.current = null
+    }
+    setVoiceInterimTranscript("")
     if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop()
   }
 
@@ -330,6 +369,11 @@ export default function JournalDashboard({
       const chunks: Blob[] = []
       recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data) }
       recorder.onstop = () => {
+        if (speechRecognitionRef.current) {
+          speechRecognitionRef.current.stop()
+          speechRecognitionRef.current = null
+        }
+        setVoiceInterimTranscript("")
         stream.getTracks().forEach((track) => track.stop())
         voiceStreamRef.current = null
         setVoiceRecording(false)
@@ -348,6 +392,47 @@ export default function JournalDashboard({
       }
       recorder.start(250)
       voiceRecorderRef.current = recorder
+      setVoiceTranscript("")
+      setVoiceInterimTranscript("")
+      const SpeechRecognitionApi =
+        window.SpeechRecognition || window.webkitSpeechRecognition
+      if (SpeechRecognitionApi) {
+        try {
+          const recognition = new SpeechRecognitionApi()
+          recognition.continuous = true
+          recognition.interimResults = true
+          recognition.lang = "en-US"
+          recognition.onresult = (event) => {
+            let interim = ""
+            for (let index = event.resultIndex; index < event.results.length; index += 1) {
+              const result = event.results[index]
+              const transcript = result[0]?.transcript?.trim() || ""
+              if (result.isFinal) {
+                setVoiceTranscript((current) =>
+                  `${current}${current && transcript ? " " : ""}${transcript}`,
+                )
+              } else {
+                interim += `${transcript} `
+              }
+            }
+            setVoiceInterimTranscript(interim.trim())
+          }
+          recognition.onerror = (event) => {
+            if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+              setVoiceError("Microphone transcription was blocked. Recording may still work, but words will not appear.")
+            } else if (event.error !== "no-speech" && event.error !== "aborted") {
+              setVoiceError("Live transcription stopped. Your voice recording is still available.")
+            }
+          }
+          recognition.onend = () => setVoiceInterimTranscript("")
+          speechRecognitionRef.current = recognition
+          recognition.start()
+        } catch {
+          setVoiceError("Live transcription is unavailable in this browser. You can still record and save the audio.")
+        }
+      } else {
+        setVoiceError("Live transcription is not supported in this browser. Chrome is recommended.")
+      }
       voiceStartedAtRef.current = Date.now()
       setVoiceSeconds(0)
       setVoiceAudioDataUrl("")
@@ -416,7 +501,7 @@ export default function JournalDashboard({
     setArchiveError("")
     const content =
       activeTab === "voice"
-        ? ""
+        ? voiceTranscript.trim() || "Voice journal entry"
         : activeTab === "text"
           ? reflection
           : ""
@@ -527,16 +612,6 @@ export default function JournalDashboard({
             <img src={asset("c4d22")} alt="" />
             Challenges
           </button>
-          {onOpenGrowthTree && (
-            <button
-              type="button"
-              className="jd-growth-tree-pill"
-              onClick={onOpenGrowthTree}
-            >
-              <span>Growth Tree (Lvl 4)</span>
-              <img src={asset("900f6")} alt="" />
-            </button>
-          )}
         </div>
 
         <section className="jd-intro">
@@ -651,6 +726,19 @@ export default function JournalDashboard({
                   <img src={asset(voiceRecording ? "d17f4" : "81615")} alt="" />
                   {voiceRecording ? "Stop recording" : voiceAudioUrl ? "Record again" : "Tap to start recording"}
                 </button>
+                {(voiceTranscript || voiceInterimTranscript) && (
+                  <div className="voice-transcript-preview" aria-live="polite">
+                    <small>YOUR WORDS</small>
+                    <p>
+                      {voiceTranscript}
+                      {voiceInterimTranscript && (
+                        <span className="live-transcript">
+                          {voiceTranscript ? " " : ""}{voiceInterimTranscript}<i aria-hidden="true" />
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )}
                 {voiceAudioUrl && <audio className="journal-voice-preview" controls src={voiceAudioUrl} aria-label="Recorded voice reflection" />}
                 {voiceError && <p className="archive-error" role="alert">{voiceError}</p>}
                 {!voiceRecording && !voiceAudioUrl && <p className="voice-help">Your microphone will only be used after you tap the button.</p>}
@@ -861,6 +949,23 @@ export default function JournalDashboard({
           </span>
           <span className="archive-spotlight-count">{archive.length}</span>
         </button>
+
+        {onOpenGrowthTree && (
+          <button
+            type="button"
+            className="jd-growth-tree-cta"
+            onClick={onOpenGrowthTree}
+          >
+            <span className="jd-growth-tree-copy">
+              <small>SPIRITUAL GROWTH</small>
+              <strong>Open Growth Tree</strong>
+              <span>Level 4 • View your journal rewards</span>
+            </span>
+            <span className="jd-growth-tree-arrow">
+              <img src={asset("900f6")} alt="" />
+            </span>
+          </button>
+        )}
 
         {archiveOpen && (
           <section
