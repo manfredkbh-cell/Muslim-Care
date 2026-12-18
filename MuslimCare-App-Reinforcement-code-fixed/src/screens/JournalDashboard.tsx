@@ -295,6 +295,9 @@ export default function JournalDashboard({
   const [voiceError, setVoiceError] = useState("")
   const [voiceTranscript, setVoiceTranscript] = useState("")
   const [voiceInterimTranscript, setVoiceInterimTranscript] = useState("")
+  const [voiceTranscriptionStatus, setVoiceTranscriptionStatus] = useState<
+    "idle" | "listening" | "unavailable" | "failed" | "complete"
+  >("idle")
   const [saved, setSaved] = useState(false)
   const [saveInProgress, setSaveInProgress] = useState(false)
   const [drafted, setDrafted] = useState(false)
@@ -347,6 +350,9 @@ export default function JournalDashboard({
       speechRecognitionRef.current = null
     }
     setVoiceInterimTranscript("")
+    setVoiceTranscriptionStatus((status) =>
+      status === "listening" || status === "idle" ? "complete" : status,
+    )
     if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop()
   }
 
@@ -374,6 +380,9 @@ export default function JournalDashboard({
           speechRecognitionRef.current = null
         }
         setVoiceInterimTranscript("")
+        setVoiceTranscriptionStatus((status) =>
+          status === "listening" || status === "idle" ? "complete" : status,
+        )
         stream.getTracks().forEach((track) => track.stop())
         voiceStreamRef.current = null
         setVoiceRecording(false)
@@ -394,6 +403,7 @@ export default function JournalDashboard({
       voiceRecorderRef.current = recorder
       setVoiceTranscript("")
       setVoiceInterimTranscript("")
+      setVoiceTranscriptionStatus("idle")
       const SpeechRecognitionApi =
         window.SpeechRecognition || window.webkitSpeechRecognition
       if (SpeechRecognitionApi) {
@@ -420,18 +430,49 @@ export default function JournalDashboard({
           recognition.onerror = (event) => {
             if (event.error === "not-allowed" || event.error === "service-not-allowed") {
               setVoiceError("Microphone transcription was blocked. Recording may still work, but words will not appear.")
+              setVoiceTranscriptionStatus("failed")
+              speechRecognitionRef.current = null
             } else if (event.error !== "no-speech" && event.error !== "aborted") {
-              setVoiceError("Live transcription stopped. Your voice recording is still available.")
+              setVoiceError(
+                event.error === "network"
+                  ? "Live transcription needs an internet connection. Your voice recording is still available."
+                  : "Live transcription could not start. Check browser microphone permission; your voice recording is still available.",
+              )
+              setVoiceTranscriptionStatus("failed")
+              speechRecognitionRef.current = null
             }
           }
-          recognition.onend = () => setVoiceInterimTranscript("")
+          recognition.onend = () => {
+            setVoiceInterimTranscript("")
+            if (
+              speechRecognitionRef.current === recognition &&
+              voiceRecorderRef.current?.state === "recording"
+            ) {
+              window.setTimeout(() => {
+                if (
+                  speechRecognitionRef.current === recognition &&
+                  voiceRecorderRef.current?.state === "recording"
+                ) {
+                  try {
+                    recognition.start()
+                  } catch {
+                    speechRecognitionRef.current = null
+                    setVoiceError("Live transcription stopped. Your voice recording is still available.")
+                  }
+                }
+              }, 250)
+            }
+          }
           speechRecognitionRef.current = recognition
           recognition.start()
+          setVoiceTranscriptionStatus("listening")
         } catch {
           setVoiceError("Live transcription is unavailable in this browser. You can still record and save the audio.")
+          setVoiceTranscriptionStatus("failed")
         }
       } else {
         setVoiceError("Live transcription is not supported in this browser. Chrome is recommended.")
+        setVoiceTranscriptionStatus("unavailable")
       }
       voiceStartedAtRef.current = Date.now()
       setVoiceSeconds(0)
@@ -727,15 +768,28 @@ export default function JournalDashboard({
                   <img src={asset(voiceRecording ? "d17f4" : "81615")} alt="" />
                   {voiceRecording ? "Stop recording" : voiceAudioUrl ? "Record again" : "Tap to start recording"}
                 </button>
-                {(voiceTranscript || voiceInterimTranscript) && (
+                {(voiceRecording ||
+                  voiceTranscript ||
+                  voiceInterimTranscript ||
+                  voiceTranscriptionStatus !== "idle") && (
                   <div className="voice-transcript-preview" aria-live="polite">
-                    <small>YOUR WORDS</small>
+                    <small>LIVE TRANSCRIPTION</small>
                     <p>
-                      {voiceTranscript}
-                      {voiceInterimTranscript && (
+                      {voiceTranscript || voiceInterimTranscript ? (
                         <span className="live-transcript">
-                          {voiceTranscript ? " " : ""}{voiceInterimTranscript}<i aria-hidden="true" />
+                          {voiceTranscript}
+                          {voiceTranscript && voiceInterimTranscript ? " " : ""}
+                          {voiceInterimTranscript}
+                          {voiceRecording && <i aria-hidden="true" />}
                         </span>
+                      ) : voiceTranscriptionStatus === "complete" ? (
+                        "No words were detected. Try recording again and speak clearly."
+                      ) : voiceTranscriptionStatus === "listening" ? (
+                        "Listening for speech…"
+                      ) : voiceTranscriptionStatus === "unavailable" ? (
+                        "Speech-to-text is not supported by this browser."
+                      ) : (
+                        "Speech-to-text could not start."
                       )}
                     </p>
                   </div>

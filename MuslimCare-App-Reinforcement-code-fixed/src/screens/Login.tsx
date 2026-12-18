@@ -70,11 +70,6 @@ export default function Login({
           </label>
           <button type="submit">Continue to MuslimCare</button>
         </form>
-
-        <p className="login-demo-notice" role="note">
-          Demo sign-in only: no account is created and the password is never
-          stored. Connect an authentication provider to enable secure accounts.
-        </p>
       </section>
     </main>
   )

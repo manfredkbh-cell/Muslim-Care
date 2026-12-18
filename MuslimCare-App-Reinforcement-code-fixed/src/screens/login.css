@@ -115,16 +115,6 @@
   background: #00493b;
 }
 
-.login-demo-notice {
-  margin-top: 18px;
-  padding: 11px 12px;
-  border-radius: 10px;
-  background: #f2f4f3;
-  color: #59645f;
-  font-size: 11px;
-  line-height: 16px;
-}
-
 @media (max-width: 420px) {
   .login-page {
     padding: 16px;
