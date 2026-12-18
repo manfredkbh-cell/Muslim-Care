@@ -16,7 +16,7 @@ export default function Home({
 
   return (
     <div className="core-page">
-      <AppHeader section="Home" />
+      <AppHeader section="Home" profileName={name} />
       <main className="core-main home-main">
         <section className="home-welcome">
           <span>FRIDAY • 18 SHAWWAL</span>

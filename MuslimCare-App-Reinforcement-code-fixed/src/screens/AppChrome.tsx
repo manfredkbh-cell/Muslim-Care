@@ -12,7 +12,7 @@ const navItems: { label: string; screen: MainSection; icon: string }[] = [
   { label: 'Programs', screen: 'programs', icon: '1d7ad' },
 ]
 
-export function AppHeader({ section }: { section: string }) {
+export function AppHeader({ section, profileName }: { section: string; profileName?: string }) {
   const [notice, setNotice] = useState(false)
 
   return (
@@ -23,7 +23,9 @@ export function AppHeader({ section }: { section: string }) {
       </div>
       <div className="core-header-actions">
         <button type="button" aria-label="Notifications" onClick={() => setNotice((value) => !value)}><img src={asset('4980d')} alt="" /><i /></button>
-        <button type="button" className="core-avatar" aria-label="Open profile"><img src={asset('aaa11', 'png')} alt="" /></button>
+        <button type="button" className="core-avatar" aria-label="Open profile">
+          <img src={asset('59e02')} alt={`${profileName || 'MuslimCare'} profile`} />
+        </button>
         {notice && <div className="core-notice">You have one reflection reminder for this evening.</div>}
       </div>
     </header>

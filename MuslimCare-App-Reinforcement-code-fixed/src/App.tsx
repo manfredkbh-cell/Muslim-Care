@@ -40,7 +40,7 @@ export default function App() {
     activeScreen = (
       <JournalEntry
         onBack={() => navigate("tracker")}
-        onSave={() => navigate("tracker")}
+        onSave={() => navigate("journal")}
       />
     )
   } else if (screen === "journal") {
@@ -75,6 +75,7 @@ export default function App() {
   } else if (screen === "assess") {
     activeScreen = (
       <Assess
+        name={profileName}
         onNavigate={(destination) => navigate(destination)}
         onOpenCategories={() => navigate("dashboard")}
       />

@@ -70,6 +70,39 @@
 .voice-restart-btn { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; padding: 14px; border: 1px dashed rgb(0 73 59 / 28%); border-radius: 12px; background: #f2f4f3; color: #00493b; font-family: 'Outfit:Medium'; font-size: 13px; }
 .voice-restart-btn img { width: 10px; height: 13px; }
 
+/* Clear, comfortable touch targets for voice capture and saving on phones. */
+.voice-restart-btn {
+  min-height: 64px;
+  padding: 18px 16px;
+  border: 1px solid rgb(0 73 59 / 22%);
+  background: #e8f4ef;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+.voice-restart-btn img { width: 18px; height: 22px; }
+.voice-restart-btn:hover { background: #d9eee6; box-shadow: 0 3px 12px rgb(11 83 69 / 12%); }
+.voice-restart-btn:active { transform: scale(.98); }
+.voice-restart-btn.is-recording { background: #ffe8e3; border-color: #b54736; color: #8a2f24; }
+.voice-help { color: #6f7975; font-size: 12px; line-height: 18px; text-align: center; }
+.journal-voice-preview { width: 100%; min-height: 44px; }
+.journal-progress-shortcut { width: 100%; min-height: 48px; border-radius: 10px; background: #f2f4f3; color: #00493b; font-family: 'Outfit:SemiBold'; font-size: 13px; cursor: pointer; }
+.journal-progress-shortcut:hover { background: #e6efeb; }
+.journal-save-confirmation { color: #00493b; font-family: 'Outfit:Medium'; font-size: 12px; line-height: 18px; text-align: center; }
+.journal-archive { scroll-margin-top: 76px; }
+.voice-restart-btn:focus-visible,
+.sync-button:focus-visible,
+.save-draft:focus-visible { outline: 3px solid #f3c84b; outline-offset: 3px; }
+.sync-button, .save-draft { min-height: 48px; cursor: pointer; transition: background-color .16s ease, transform .16s ease; }
+.sync-button:hover { background: #00493b; }
+.sync-button:active, .save-draft:active { transform: scale(.99); }
+.save-draft { padding-block: 12px; }
+@media (max-width: 600px) {
+  .sync-button, .save-draft { min-height: 52px; }
+  .voice-restart-btn { min-height: 72px; font-size: 17px; }
+}
+
 .linked-badges-block { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
 .linked-badges-block > span { color: #3f4945; font-family: 'Outfit:SemiBold'; font-size: 10px; line-height: 14px; letter-spacing: .5px; }
 .linked-badges-block > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }

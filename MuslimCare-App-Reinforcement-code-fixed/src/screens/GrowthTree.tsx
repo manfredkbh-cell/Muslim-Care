@@ -27,7 +27,7 @@ const stages: {
     label: "Seedling",
     days: "Day 1–3",
     level: "Level 1: Tender Sprout",
-    xp: 95,
+    xp: 0,
     xpMax: 150,
     progressLabel: "Progress to Rooted Sapling",
     foliageScale: 0.76,
@@ -111,7 +111,7 @@ export default function GrowthTree({
   onBack: () => void
   onNavigate: (destination: MainSection) => void
 }) {
-  const [selectedStage, setSelectedStage] = useState<StageId>("sprouting")
+  const [selectedStage, setSelectedStage] = useState<StageId>("seedling")
   const [graceInfoOpen, setGraceInfoOpen] = useState(false)
   const [milestoneStatus, setMilestoneStatus] = useState("")
   const [stickerProgress, setStickerProgress] = useState<StickerProgress>({
@@ -122,7 +122,7 @@ export default function GrowthTree({
   })
 
   const currentStage =
-    stages.find((stage) => stage.id === selectedStage) ?? stages[1]
+    stages.find((stage) => stage.id === selectedStage) ?? stages[0]
   const currentXp = Math.min(
     currentStage.xp + stickerProgress.totalEntries * 15,
     currentStage.xpMax,

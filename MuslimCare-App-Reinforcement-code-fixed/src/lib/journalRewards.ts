@@ -1,3 +1,5 @@
+import { createJournalId } from "./journalMedia"
+
 export type EncouragementSticker = {
   id: string
   name: string
@@ -100,7 +102,7 @@ export const saveJournalProgressEntry = async (
 
       store.put({
         ...entry,
-        id: crypto.randomUUID(),
+        id: createJournalId(),
         createdAt: new Date().toISOString(),
         status: "saved",
         rewardId: reward.id,
@@ -169,3 +171,4 @@ export const loadStickerProgress = async (): Promise<StickerProgress> => {
     })),
   }
 }
+

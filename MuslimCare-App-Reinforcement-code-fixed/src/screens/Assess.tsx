@@ -11,14 +11,14 @@ const categories = [
   { id: 'Spiritual', icon: 'f2c8f', score: 42, tone: 'green', description: 'Faith, sincerity and inner peace' },
 ]
 
-export default function Assess({ onNavigate, onOpenCategories }: { onNavigate: (destination: MainSection) => void; onOpenCategories: () => void }) {
+export default function Assess({ name, onNavigate, onOpenCategories }: { name: string; onNavigate: (destination: MainSection) => void; onOpenCategories: () => void }) {
   const [category, setCategory] = useState('Spiritual')
   const [rating, setRating] = useState(3)
   const [result, setResult] = useState(false)
 
   return (
     <div className="core-page">
-      <AppHeader section="Assessment" />
+      <AppHeader section="Assessment" profileName={name} />
       <main className="core-main assess-main">
         <section className="assess-intro"><span>WHOLE-PERSON CHECK-IN</span><h1>How are you, really?</h1><p>Pause with honesty. Your responses shape gentle, faith-aligned next steps.</p></section>
         <section className="assessment-summary">

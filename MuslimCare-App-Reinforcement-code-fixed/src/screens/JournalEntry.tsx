@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { saveJournalProgressEntry } from "../lib/journalRewards"
+import { createJournalId, readJournalImage } from "../lib/journalMedia"
 import "./journal-entry.css"
 
 const asset = (name: string) => `/assets/${name}.svg`
@@ -19,6 +20,7 @@ type JournalImage = {
   id: string
   name: string
   url: string
+  dataUrl: string
 }
 
 export default function JournalEntry({
@@ -171,7 +173,7 @@ export default function JournalEntry({
         images.map(async (image) => ({
           id: image.id,
           name: image.name,
-          dataUrl: await readBlobAsDataUrl(await (await fetch(image.url)).blob()),
+          dataUrl: image.dataUrl,
         })),
       )
       await saveJournalProgressEntry({
@@ -194,7 +196,7 @@ export default function JournalEntry({
     }
   }
 
-  const addImages = (files: FileList | null) => {
+  const addImages = async (files: FileList | null) => {
     if (!files) return
 
     const availableSlots = Math.max(0, 4 - images.length)
@@ -216,14 +218,18 @@ export default function JournalEntry({
       setImageError("")
     }
 
-    const nextImages = validFiles.map((file) => {
+    const nextImages = await Promise.all(validFiles.map(async (file) => {
       const url = URL.createObjectURL(file)
       imageUrlsRef.current.push(url)
       return {
-        id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
+        id: `${file.name}-${file.lastModified}-${createJournalId()}`,
         name: file.name,
         url,
+        dataUrl: await readJournalImage(file),
       }
+    })).catch((error) => {
+      setImageError(error instanceof Error ? error.message : "Could not load this photo.")
+      return [] as JournalImage[]
     })
 
     setImages((current) => [...current, ...nextImages])

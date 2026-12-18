@@ -4,6 +4,7 @@ import {
   getStickerForSequence,
   type EncouragementSticker,
 } from "../lib/journalRewards"
+import { createJournalId, readJournalImage } from "../lib/journalMedia"
 import { PrimaryNav } from "./AppChrome"
 import "./journal-dashboard.css"
 
@@ -12,16 +13,7 @@ const asset = (name: string, extension = "svg") =>
 
 type CaptureTab = "text" | "voice" | "photo"
 
-const moods = [
-  { label: "Alhamdulillah", icon: "0d301" },
-  { label: "Sakinah (Calm)", icon: "7b4fb" },
-  { label: "Seeking Hope", icon: "70771" },
-  { label: "Fatigued", icon: "33f66" },
-]
-
 const defaultReflection = `Alhamdulillah, took 10 minutes after Dhuhr to step away from my laptop. The 4-7-8 breathing calmed my racing mind, and reciting Surah Ad-Duha reminded me that difficult moments are only temporary seasons of growth.`
-const voiceTranscript =
-  "It gave me clarity to handle the team tension with patience today..."
 const voiceBars = [11, 21, 15, 25, 17, 28, 22, 13, 20, 24, 17, 27, 11, 18, 14]
 const maxImageSize = 10 * 1024 * 1024
 
@@ -127,14 +119,6 @@ const removeArchiveEntry = async (id: string) => {
     transaction.onerror = () => reject(transaction.error)
   })
 }
-
-const readImage = (file: File) =>
-  new Promise<string>((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
-    reader.readAsDataURL(file)
-  })
 
 const getEntryDayLabel = (createdAt: string) => {
   const entryDate = new Date(createdAt)
@@ -274,10 +258,13 @@ export default function JournalDashboard({
   const [mood, setMood] = useState("Alhamdulillah")
   const [energy, setEnergy] = useState(4)
   const [reflection, setReflection] = useState(defaultReflection)
-  const [voiceNote, setVoiceNote] = useState(true)
-  const [voicePaused, setVoicePaused] = useState(false)
-  const [voicePlaying, setVoicePlaying] = useState(false)
+  const [voiceRecording, setVoiceRecording] = useState(false)
+  const [voiceSeconds, setVoiceSeconds] = useState(0)
+  const [voiceAudioDataUrl, setVoiceAudioDataUrl] = useState("")
+  const [voiceAudioUrl, setVoiceAudioUrl] = useState("")
+  const [voiceError, setVoiceError] = useState("")
   const [saved, setSaved] = useState(false)
+  const [saveInProgress, setSaveInProgress] = useState(false)
   const [drafted, setDrafted] = useState(false)
   const [showNotice, setShowNotice] = useState(false)
   const [images, setImages] = useState<ReflectionImage[]>([])
@@ -290,6 +277,10 @@ export default function JournalDashboard({
     null,
   )
   const imageInputRef = useRef<HTMLInputElement>(null)
+  const voiceRecorderRef = useRef<MediaRecorder | null>(null)
+  const voiceStreamRef = useRef<MediaStream | null>(null)
+  const voiceAudioUrlRef = useRef("")
+  const voiceStartedAtRef = useRef(0)
 
   useEffect(() => {
     void loadArchiveEntries()
@@ -301,6 +292,82 @@ export default function JournalDashboard({
       )
       .finally(() => setArchiveLoading(false))
   }, [])
+
+  useEffect(() => {
+    if (!voiceRecording) return
+    const timer = window.setInterval(() => {
+      setVoiceSeconds(Math.floor((Date.now() - voiceStartedAtRef.current) / 1000))
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [voiceRecording])
+
+  useEffect(() => () => {
+    if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop()
+    voiceStreamRef.current?.getTracks().forEach((track) => track.stop())
+    if (voiceAudioUrlRef.current) URL.revokeObjectURL(voiceAudioUrlRef.current)
+  }, [])
+
+  const stopVoiceRecording = () => {
+    if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop()
+  }
+
+  const startVoiceRecording = async () => {
+    setVoiceError("")
+    if (!window.isSecureContext) {
+      setVoiceError("Chrome requires an HTTPS connection (or localhost) to use your microphone. Open the secure app address and allow microphone access.")
+      return
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      setVoiceError("This browser does not support microphone recording. Update Chrome and try again.")
+      return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      voiceStreamRef.current = stream
+      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"]
+        .find((type) => MediaRecorder.isTypeSupported(type))
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      const chunks: Blob[] = []
+      recorder.ondataavailable = (event) => { if (event.data.size > 0) chunks.push(event.data) }
+      recorder.onstop = () => {
+        stream.getTracks().forEach((track) => track.stop())
+        voiceStreamRef.current = null
+        setVoiceRecording(false)
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" })
+        if (!blob.size) {
+          setVoiceError("No audio was captured. Check microphone permission and try again.")
+          return
+        }
+        if (voiceAudioUrlRef.current) URL.revokeObjectURL(voiceAudioUrlRef.current)
+        voiceAudioUrlRef.current = URL.createObjectURL(blob)
+        setVoiceAudioUrl(voiceAudioUrlRef.current)
+        const reader = new FileReader()
+        reader.onload = () => setVoiceAudioDataUrl(String(reader.result))
+        reader.onerror = () => setVoiceError("Could not prepare the recording to save. Please try again.")
+        reader.readAsDataURL(blob)
+      }
+      recorder.start(250)
+      voiceRecorderRef.current = recorder
+      voiceStartedAtRef.current = Date.now()
+      setVoiceSeconds(0)
+      setVoiceAudioDataUrl("")
+      if (voiceAudioUrlRef.current) URL.revokeObjectURL(voiceAudioUrlRef.current)
+      voiceAudioUrlRef.current = ""
+      setVoiceAudioUrl("")
+      setVoiceRecording(true)
+    } catch (error) {
+      voiceStreamRef.current?.getTracks().forEach((track) => track.stop())
+      voiceStreamRef.current = null
+      const errorName = error instanceof DOMException ? error.name : ""
+      setVoiceError(
+        errorName === "NotAllowedError" || errorName === "SecurityError"
+          ? "Chrome blocked microphone access. Allow the microphone for this site in the address-bar permissions, then try again."
+          : errorName === "NotFoundError"
+            ? "No microphone was found on this device."
+            : "Could not start microphone recording. Check the site permission and try again.",
+      )
+    }
+  }
 
   const addImages = async (files: FileList | null) => {
     if (!files) return
@@ -326,11 +393,14 @@ export default function JournalDashboard({
 
     const nextImages = await Promise.all(
       validFiles.map(async (file) => ({
-        id: `${file.name}-${file.lastModified}-${crypto.randomUUID()}`,
+        id: `${file.name}-${file.lastModified}-${createJournalId()}`,
         name: file.name,
-        url: await readImage(file),
+        url: await readJournalImage(file),
       })),
-    )
+    ).catch((error) => {
+      setImageError(error instanceof Error ? error.message : "Could not load this photo.")
+      return [] as ReflectionImage[]
+    })
 
     setImages((current) => [...current, ...nextImages])
     if (imageInputRef.current) imageInputRef.current.value = ""
@@ -342,11 +412,11 @@ export default function JournalDashboard({
   }
 
   const saveEntry = async (status: "saved" | "draft") => {
+    setSaveInProgress(true)
+    setArchiveError("")
     const content =
       activeTab === "voice"
-        ? voiceNote
-          ? voiceTranscript
-          : ""
+        ? ""
         : activeTab === "text"
           ? reflection
           : ""
@@ -356,21 +426,21 @@ export default function JournalDashboard({
     const reward =
       status === "saved" ? getStickerForSequence(savedEntryCount + 1) : null
     const entry: JournalArchiveEntry = {
-      id: crypto.randomUUID(),
+      id: createJournalId(),
       createdAt: new Date().toISOString(),
       mode: activeTab,
       status,
       mood,
       energy,
       content,
-      photos:
-        activeTab === "photo"
-          ? images.map((image) => ({
-              id: image.id,
-              name: image.name,
-              dataUrl: image.url,
-            }))
-          : [],
+      photos: images.map((image) => ({
+        id: image.id,
+        name: image.name,
+        dataUrl: image.url,
+      })),
+      ...(activeTab === "voice" && voiceAudioDataUrl
+        ? { audioDataUrl: voiceAudioDataUrl }
+        : {}),
       analysis: analyzeWellness(content, mood, energy),
       rewardId: reward?.id,
     }
@@ -386,6 +456,8 @@ export default function JournalDashboard({
       setArchiveError(
         "This entry could not be saved. Check that private browser storage is enabled and try again.",
       )
+    } finally {
+      setSaveInProgress(false)
     }
   }
 
@@ -538,44 +610,6 @@ export default function JournalDashboard({
             </div>
           </div>
 
-          <div className="heart-state-block">
-            <div className="heart-state-row">
-              <span>Heart State</span>
-              <div
-                className="energy-stars"
-                aria-label={`Energy ${energy} of 5`}
-              >
-                <small>Energy</small>
-                {[1, 2, 3, 4, 5].map((value) => (
-                  <button
-                    type="button"
-                    onClick={() => setEnergy(value)}
-                    key={value}
-                    aria-label={`Set energy ${value} out of 5`}
-                  >
-                    <img
-                      src={asset(value <= energy ? "b522b" : "70fd6")}
-                      alt=""
-                    />
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="mood-chips-scroll">
-              {moods.map((item) => (
-                <button
-                  type="button"
-                  className={mood === item.label ? "active" : ""}
-                  onClick={() => setMood(item.label)}
-                  key={item.label}
-                >
-                  <img src={asset(item.icon)} alt="" />
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
           {activeTab === "text" && (
             <div className="composer-text-pane">
               <textarea
@@ -599,98 +633,28 @@ export default function JournalDashboard({
 
           {activeTab === "voice" && (
             <div className="composer-voice-pane">
-              {voiceNote ? (
-                <div
-                  className="voice-capture"
-                  aria-label="Voice journal recording"
-                >
-                  <div className="voice-capture-head">
-                    <span>
-                      <i />
-                      <strong>
-                        {voicePaused
-                          ? "Recording paused"
-                          : "Listening... (Whisper AI Transcribing)"}
-                      </strong>
-                    </span>
-                    <em>
-                      <img src={asset("0bc4f")} alt="" />
-                      00:14
-                    </em>
-                  </div>
-                  <div
-                    className={voicePaused ? "voice-wave paused" : "voice-wave"}
-                    aria-hidden="true"
-                  >
-                    {voiceBars.map((height, index) => (
-                      <i key={index} style={{ height }} />
-                    ))}
-                  </div>
-                  <div className="voice-controls">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setVoiceNote(false)
-                        setVoicePaused(false)
-                      }}
-                    >
-                      <img src={asset("092a1")} alt="" />
-                      Discard
-                    </button>
-                    <span>
-                      <button
-                        type="button"
-                        className="pause-voice"
-                        onClick={() => setVoicePaused((value) => !value)}
-                      >
-                        <img src={asset("bca23")} alt="" />
-                        {voicePaused ? "Resume" : "Pause"}
-                      </button>
-                      <button
-                        type="button"
-                        className="finish-voice"
-                        onClick={() => setVoicePaused(true)}
-                      >
-                        <img src={asset("d17f4")} alt="" />
-                        Done Speaking
-                      </button>
-                    </span>
-                  </div>
+              <div className="voice-capture" aria-label="Voice journal recording">
+                <div className="voice-capture-head">
+                  <span>
+                    {voiceRecording && <i />}
+                    <strong>{voiceRecording ? "Recording from your microphone" : voiceAudioUrl ? "Recording ready to save" : "Voice recording is off"}</strong>
+                  </span>
+                  <em>{String(Math.floor(voiceSeconds / 60)).padStart(2, "0")}:{String(voiceSeconds % 60).padStart(2, "0")}</em>
                 </div>
-              ) : (
+                {voiceRecording && <div className="voice-wave" aria-hidden="true">{voiceBars.map((height, index) => <i key={index} style={{ height }} />)}</div>}
                 <button
                   type="button"
-                  className="voice-restart-btn"
-                  onClick={() => {
-                    setVoiceNote(true)
-                    setVoicePaused(false)
-                  }}
+                  className={`voice-restart-btn${voiceRecording ? " is-recording" : ""}`}
+                  onClick={() => voiceRecording ? stopVoiceRecording() : void startVoiceRecording()}
+                  aria-pressed={voiceRecording}
                 >
-                  <img src={asset("81615")} alt="" />
-                  Start Voice Reflection
+                  <img src={asset(voiceRecording ? "d17f4" : "81615")} alt="" />
+                  {voiceRecording ? "Stop recording" : voiceAudioUrl ? "Record again" : "Tap to start recording"}
                 </button>
-              )}
-              {voiceNote && (
-                <>
-                  <p className="live-transcript">
-                    {voiceTranscript}
-                    <i />
-                  </p>
-                  <div className="voice-note-summary">
-                    <span>
-                      <img src={asset("81615")} alt="" />
-                      Spoken entry • 07:15 AM (98% accuracy)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setVoicePlaying((value) => !value)}
-                    >
-                      <img src={asset("869b1")} alt="" />
-                      {voicePlaying ? "Pause (0:14)" : "Play (0:14)"}
-                    </button>
-                  </div>
-                </>
-              )}
+                {voiceAudioUrl && <audio className="journal-voice-preview" controls src={voiceAudioUrl} aria-label="Recorded voice reflection" />}
+                {voiceError && <p className="archive-error" role="alert">{voiceError}</p>}
+                {!voiceRecording && !voiceAudioUrl && <p className="voice-help">Your microphone will only be used after you tap the button.</p>}
+              </div>
             </div>
           )}
 
@@ -768,16 +732,30 @@ export default function JournalDashboard({
             type="button"
             className="sync-button"
             onClick={() => void saveEntry("saved")}
+            disabled={saveInProgress || (activeTab === "voice" && (voiceRecording || !voiceAudioDataUrl))}
           >
             <img src={asset("bc582")} alt="" />
-            {saved ? "Journal Entry Saved" : "Save Journal Entry"}
+            {saveInProgress ? "Saving Journal Entry…" : saved ? "Saved ✓ · Save again" : "Save Journal Entry"}
           </button>
           <button
             type="button"
             className="save-draft"
             onClick={() => void saveEntry("draft")}
+            disabled={saveInProgress || voiceRecording}
           >
             {drafted ? "Draft Saved" : "Save as Draft"}
+          </button>
+          {archiveError && <p className="archive-error" role="alert">{archiveError}</p>}
+          {saved && !archiveError && <p className="journal-save-confirmation" role="status">Saved on this device. Find it in Journal Progress below.</p>}
+          <button
+            type="button"
+            className="journal-progress-shortcut"
+            onClick={() => {
+              setArchiveOpen(true)
+              window.setTimeout(() => document.getElementById("journal-archive-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)
+            }}
+          >
+            View saved journal progress ({savedArchive.length})
           </button>
           {rewardNotice && (
             <div className="journal-reward-notice" role="status">
