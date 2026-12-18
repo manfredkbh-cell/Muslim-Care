@@ -46,6 +46,18 @@ declare global {
 const defaultReflection = `Alhamdulillah, took 10 minutes after Dhuhr to step away from my laptop. The 4-7-8 breathing calmed my racing mind, and reciting Surah Ad-Duha reminded me that difficult moments are only temporary seasons of growth.`
 const voiceBars = [11, 21, 15, 25, 17, 28, 22, 13, 20, 24, 17, 27, 11, 18, 14]
 const maxImageSize = 10 * 1024 * 1024
+const speechLanguages = [
+  { code: "en-US", name: "English (US)" },
+  { code: "en-GB", name: "English (UK)" },
+  { code: "ar-SA", name: "Arabic" },
+  { code: "ms-MY", name: "Malay" },
+  { code: "id-ID", name: "Indonesian" },
+  { code: "ur-PK", name: "Urdu" },
+  { code: "bn-BD", name: "Bengali" },
+  { code: "tr-TR", name: "Turkish" },
+  { code: "fr-FR", name: "French" },
+  { code: "es-ES", name: "Spanish" },
+]
 
 type ReflectionImage = {
   id: string
@@ -79,6 +91,7 @@ type JournalArchiveEntry = {
   content: string
   photos: ArchivedPhoto[]
   audioDataUrl?: string
+  audioBlob?: Blob
   analysis: WellnessAnalysis
   rewardId?: string
 }
@@ -133,7 +146,14 @@ const storeArchiveEntry = async (entry: JournalArchiveEntry) => {
       database.close()
       resolve()
     }
-    transaction.onerror = () => reject(transaction.error)
+    transaction.onerror = () => {
+      database.close()
+      reject(transaction.error)
+    }
+    transaction.onabort = () => {
+      database.close()
+      reject(transaction.error ?? new Error("The journal entry transaction was aborted."))
+    }
   })
 }
 
@@ -290,9 +310,16 @@ export default function JournalDashboard({
   const [reflection, setReflection] = useState(defaultReflection)
   const [voiceRecording, setVoiceRecording] = useState(false)
   const [voiceSeconds, setVoiceSeconds] = useState(0)
-  const [voiceAudioDataUrl, setVoiceAudioDataUrl] = useState("")
+  const [voiceAudioBlob, setVoiceAudioBlob] = useState<Blob | null>(null)
   const [voiceAudioUrl, setVoiceAudioUrl] = useState("")
   const [voiceError, setVoiceError] = useState("")
+  const [speechLanguage, setSpeechLanguage] = useState("en-US")
+  const [isMobileVoiceMode, setIsMobileVoiceMode] = useState(() =>
+    window.matchMedia("(max-width: 600px)").matches,
+  )
+  const [voiceInputMode, setVoiceInputMode] = useState<
+    "speech" | "recording" | null
+  >(null)
   const [voiceTranscript, setVoiceTranscript] = useState("")
   const [voiceInterimTranscript, setVoiceInterimTranscript] = useState("")
   const [voiceTranscriptionStatus, setVoiceTranscriptionStatus] = useState<
@@ -308,6 +335,9 @@ export default function JournalDashboard({
   const [archiveError, setArchiveError] = useState("")
   const [archiveLoading, setArchiveLoading] = useState(true)
   const [archiveOpen, setArchiveOpen] = useState(false)
+  const [archivedAudioUrls, setArchivedAudioUrls] = useState<
+    Record<string, string>
+  >({})
   const [rewardNotice, setRewardNotice] = useState<EncouragementSticker | null>(
     null,
   )
@@ -317,6 +347,25 @@ export default function JournalDashboard({
   const voiceAudioUrlRef = useRef("")
   const voiceStartedAtRef = useRef(0)
   const speechRecognitionRef = useRef<SpeechRecognitionLike | null>(null)
+  const speechOnlyModeRef = useRef(false)
+
+  useEffect(() => {
+    const urls: Record<string, string> = {}
+    archive.forEach((entry) => {
+      if (entry.audioBlob) urls[entry.id] = URL.createObjectURL(entry.audioBlob)
+    })
+    setArchivedAudioUrls(urls)
+    return () => {
+      Object.values(urls).forEach((url) => URL.revokeObjectURL(url))
+    }
+  }, [archive])
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia("(max-width: 600px)")
+    const updateMobileMode = () => setIsMobileVoiceMode(mobileQuery.matches)
+    mobileQuery.addEventListener("change", updateMobileMode)
+    return () => mobileQuery.removeEventListener("change", updateMobileMode)
+  }, [])
 
   useEffect(() => {
     void loadArchiveEntries()
@@ -345,10 +394,13 @@ export default function JournalDashboard({
   }, [])
 
   const stopVoiceRecording = () => {
+    const speechOnly = speechOnlyModeRef.current
     if (speechRecognitionRef.current) {
       speechRecognitionRef.current.stop()
       speechRecognitionRef.current = null
     }
+    speechOnlyModeRef.current = false
+    if (speechOnly) setVoiceRecording(false)
     setVoiceInterimTranscript("")
     setVoiceTranscriptionStatus((status) =>
       status === "listening" || status === "idle" ? "complete" : status,
@@ -356,8 +408,126 @@ export default function JournalDashboard({
     if (voiceRecorderRef.current?.state === "recording") voiceRecorderRef.current.stop()
   }
 
+  const startSpeechRecognition = (speechOnly: boolean) => {
+    const SpeechRecognitionApi =
+      window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognitionApi) {
+      setVoiceError(
+        "Speech recognition is not supported in this browser. Try a current version of Chrome.",
+      )
+      setVoiceTranscriptionStatus("unavailable")
+      return false
+    }
+
+    try {
+      const recognition = new SpeechRecognitionApi()
+      recognition.continuous = true
+      recognition.interimResults = true
+      recognition.lang = speechLanguage
+      recognition.onresult = (event) => {
+        let interim = ""
+        for (let index = event.resultIndex; index < event.results.length; index += 1) {
+          const result = event.results[index]
+          const transcript = result[0]?.transcript?.trim() || ""
+          if (result.isFinal) {
+            setVoiceTranscript((current) =>
+              `${current}${current && transcript ? " " : ""}${transcript}`,
+            )
+          } else {
+            interim += `${transcript} `
+          }
+        }
+        setVoiceInterimTranscript(interim.trim())
+      }
+      recognition.onerror = (event) => {
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+          setVoiceError(
+            "Speech recognition microphone access was blocked. Allow microphone access for this site and try again.",
+          )
+          setVoiceTranscriptionStatus("failed")
+          speechRecognitionRef.current = null
+          if (speechOnly) {
+            speechOnlyModeRef.current = false
+            setVoiceRecording(false)
+          }
+        } else if (event.error !== "no-speech" && event.error !== "aborted") {
+          setVoiceError(
+            event.error === "network"
+              ? "Speech recognition needs an internet connection."
+              : "Speech recognition stopped unexpectedly. Please try again.",
+          )
+          setVoiceTranscriptionStatus("failed")
+          speechRecognitionRef.current = null
+          if (speechOnly) {
+            speechOnlyModeRef.current = false
+            setVoiceRecording(false)
+          }
+        }
+      }
+      recognition.onend = () => {
+        setVoiceInterimTranscript("")
+        if (
+          speechRecognitionRef.current === recognition &&
+          (speechOnlyModeRef.current ||
+            voiceRecorderRef.current?.state === "recording")
+        ) {
+          window.setTimeout(() => {
+            if (
+              speechRecognitionRef.current === recognition &&
+              (speechOnlyModeRef.current ||
+                voiceRecorderRef.current?.state === "recording")
+            ) {
+              try {
+                recognition.start()
+              } catch {
+                speechRecognitionRef.current = null
+                setVoiceError("Speech recognition stopped. Please start it again.")
+                setVoiceTranscriptionStatus("failed")
+                if (speechOnlyModeRef.current) {
+                  speechOnlyModeRef.current = false
+                  setVoiceRecording(false)
+                }
+              }
+            }
+          }, 250)
+        }
+      }
+      speechRecognitionRef.current = recognition
+      recognition.start()
+      setVoiceTranscriptionStatus("listening")
+      return true
+    } catch {
+      speechRecognitionRef.current = null
+      setVoiceError(
+        "Speech recognition could not start. Check microphone permission and try again.",
+      )
+      setVoiceTranscriptionStatus("failed")
+      return false
+    }
+  }
+
   const startVoiceRecording = async () => {
     setVoiceError("")
+    const speechOnly = isMobileVoiceMode
+
+    if (speechOnly) {
+      setVoiceInputMode("speech")
+      setVoiceTranscript("")
+      setVoiceInterimTranscript("")
+      setVoiceTranscriptionStatus("idle")
+      setVoiceAudioBlob(null)
+      if (voiceAudioUrlRef.current) URL.revokeObjectURL(voiceAudioUrlRef.current)
+      voiceAudioUrlRef.current = ""
+      setVoiceAudioUrl("")
+      speechOnlyModeRef.current = true
+      voiceStartedAtRef.current = Date.now()
+      setVoiceSeconds(0)
+      if (startSpeechRecognition(true)) setVoiceRecording(true)
+      else speechOnlyModeRef.current = false
+      return
+    }
+
+    speechOnlyModeRef.current = false
     if (!window.isSecureContext) {
       setVoiceError("Chrome requires an HTTPS connection (or localhost) to use your microphone. Open the secure app address and allow microphone access.")
       return
@@ -394,92 +564,21 @@ export default function JournalDashboard({
         if (voiceAudioUrlRef.current) URL.revokeObjectURL(voiceAudioUrlRef.current)
         voiceAudioUrlRef.current = URL.createObjectURL(blob)
         setVoiceAudioUrl(voiceAudioUrlRef.current)
-        const reader = new FileReader()
-        reader.onload = () => setVoiceAudioDataUrl(String(reader.result))
-        reader.onerror = () => setVoiceError("Could not prepare the recording to save. Please try again.")
-        reader.readAsDataURL(blob)
+        setVoiceAudioBlob(blob)
       }
       recorder.start(250)
       voiceRecorderRef.current = recorder
+      setVoiceInputMode("recording")
       setVoiceTranscript("")
       setVoiceInterimTranscript("")
       setVoiceTranscriptionStatus("idle")
-      const SpeechRecognitionApi =
-        window.SpeechRecognition || window.webkitSpeechRecognition
-      if (SpeechRecognitionApi) {
-        try {
-          const recognition = new SpeechRecognitionApi()
-          recognition.continuous = true
-          recognition.interimResults = true
-          recognition.lang = "en-US"
-          recognition.onresult = (event) => {
-            let interim = ""
-            for (let index = event.resultIndex; index < event.results.length; index += 1) {
-              const result = event.results[index]
-              const transcript = result[0]?.transcript?.trim() || ""
-              if (result.isFinal) {
-                setVoiceTranscript((current) =>
-                  `${current}${current && transcript ? " " : ""}${transcript}`,
-                )
-              } else {
-                interim += `${transcript} `
-              }
-            }
-            setVoiceInterimTranscript(interim.trim())
-          }
-          recognition.onerror = (event) => {
-            if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-              setVoiceError("Microphone transcription was blocked. Recording may still work, but words will not appear.")
-              setVoiceTranscriptionStatus("failed")
-              speechRecognitionRef.current = null
-            } else if (event.error !== "no-speech" && event.error !== "aborted") {
-              setVoiceError(
-                event.error === "network"
-                  ? "Live transcription needs an internet connection. Your voice recording is still available."
-                  : "Live transcription could not start. Check browser microphone permission; your voice recording is still available.",
-              )
-              setVoiceTranscriptionStatus("failed")
-              speechRecognitionRef.current = null
-            }
-          }
-          recognition.onend = () => {
-            setVoiceInterimTranscript("")
-            if (
-              speechRecognitionRef.current === recognition &&
-              voiceRecorderRef.current?.state === "recording"
-            ) {
-              window.setTimeout(() => {
-                if (
-                  speechRecognitionRef.current === recognition &&
-                  voiceRecorderRef.current?.state === "recording"
-                ) {
-                  try {
-                    recognition.start()
-                  } catch {
-                    speechRecognitionRef.current = null
-                    setVoiceError("Live transcription stopped. Your voice recording is still available.")
-                  }
-                }
-              }, 250)
-            }
-          }
-          speechRecognitionRef.current = recognition
-          recognition.start()
-          setVoiceTranscriptionStatus("listening")
-        } catch {
-          setVoiceError("Live transcription is unavailable in this browser. You can still record and save the audio.")
-          setVoiceTranscriptionStatus("failed")
-        }
-      } else {
-        setVoiceError("Live transcription is not supported in this browser. Chrome is recommended.")
-        setVoiceTranscriptionStatus("unavailable")
-      }
-      voiceStartedAtRef.current = Date.now()
-      setVoiceSeconds(0)
-      setVoiceAudioDataUrl("")
+      setVoiceAudioBlob(null)
       if (voiceAudioUrlRef.current) URL.revokeObjectURL(voiceAudioUrlRef.current)
       voiceAudioUrlRef.current = ""
       setVoiceAudioUrl("")
+      startSpeechRecognition(false)
+      voiceStartedAtRef.current = Date.now()
+      setVoiceSeconds(0)
       setVoiceRecording(true)
     } catch (error) {
       voiceStreamRef.current?.getTracks().forEach((track) => track.stop())
@@ -564,8 +663,8 @@ export default function JournalDashboard({
         name: image.name,
         dataUrl: image.url,
       })),
-      ...(activeTab === "voice" && voiceAudioDataUrl
-        ? { audioDataUrl: voiceAudioDataUrl }
+      ...(activeTab === "voice" && voiceAudioBlob
+        ? { audioBlob: voiceAudioBlob }
         : {}),
       analysis: analyzeWellness(content, mood, energy),
       rewardId: reward?.id,
@@ -615,6 +714,12 @@ export default function JournalDashboard({
     }),
   )
   const dailyProgress = Math.min((todaySavedCount / 3) * 100, 100)
+  const speechOnlyInput =
+    voiceInputMode === "speech" ||
+    (voiceInputMode === null && isMobileVoiceMode)
+  const voiceSaveBlocked =
+    voiceRecording ||
+    (speechOnlyInput ? !voiceTranscript.trim() : !voiceAudioBlob)
 
   return (
     <div className="journal-dashboard">
@@ -754,11 +859,41 @@ export default function JournalDashboard({
                 <div className="voice-capture-head">
                   <span>
                     {voiceRecording && <i />}
-                    <strong>{voiceRecording ? "Recording from your microphone" : voiceAudioUrl ? "Recording ready to save" : "Voice recording is off"}</strong>
+                    <strong>
+                      {voiceRecording
+                        ? speechOnlyInput
+                          ? "Listening for your reflection"
+                          : "Recording from your microphone"
+                        : voiceAudioUrl
+                          ? "Recording ready to save"
+                          : voiceTranscript
+                            ? "Speech ready to save"
+                            : "Voice input is off"}
+                    </strong>
                   </span>
                   <em>{String(Math.floor(voiceSeconds / 60)).padStart(2, "0")}:{String(voiceSeconds % 60).padStart(2, "0")}</em>
                 </div>
-                {voiceRecording && <div className="voice-wave" aria-hidden="true">{voiceBars.map((height, index) => <i key={index} style={{ height }} />)}</div>}
+                <label className="voice-language-picker">
+                  <span>Speech language</span>
+                  <select
+                    value={speechLanguage}
+                    onChange={(event) => setSpeechLanguage(event.target.value)}
+                    disabled={voiceRecording}
+                  >
+                    {speechLanguages.map((language) => (
+                      <option key={language.code} value={language.code}>
+                        {language.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {voiceRecording && !speechOnlyInput && (
+                  <div className="voice-wave" aria-hidden="true">
+                    {voiceBars.map((height, index) => (
+                      <i key={index} style={{ height }} />
+                    ))}
+                  </div>
+                )}
                 <button
                   type="button"
                   className={`voice-restart-btn${voiceRecording ? " is-recording" : ""}`}
@@ -766,14 +901,26 @@ export default function JournalDashboard({
                   aria-pressed={voiceRecording}
                 >
                   <img src={asset(voiceRecording ? "d17f4" : "81615")} alt="" />
-                  {voiceRecording ? "Stop recording" : voiceAudioUrl ? "Record again" : "Tap to start recording"}
+                  {speechOnlyInput
+                    ? voiceRecording
+                      ? "Stop listening"
+                      : voiceTranscript
+                        ? "Speak again"
+                        : "Start speaking"
+                    : voiceRecording
+                      ? "Stop recording"
+                      : voiceAudioUrl
+                        ? "Record again"
+                        : "Tap to start recording"}
                 </button>
                 {(voiceRecording ||
                   voiceTranscript ||
                   voiceInterimTranscript ||
                   voiceTranscriptionStatus !== "idle") && (
                   <div className="voice-transcript-preview" aria-live="polite">
-                    <small>LIVE TRANSCRIPTION</small>
+                    <small>
+                      {speechOnlyInput ? "SPEECH RECOGNITION" : "LIVE TRANSCRIPTION"}
+                    </small>
                     <p>
                       {voiceTranscript || voiceInterimTranscript ? (
                         <span className="live-transcript">
@@ -796,7 +943,13 @@ export default function JournalDashboard({
                 )}
                 {voiceAudioUrl && <audio className="journal-voice-preview" controls src={voiceAudioUrl} aria-label="Recorded voice reflection" />}
                 {voiceError && <p className="archive-error" role="alert">{voiceError}</p>}
-                {!voiceRecording && !voiceAudioUrl && <p className="voice-help">Your microphone will only be used after you tap the button.</p>}
+                {!voiceRecording && !voiceAudioUrl && !voiceTranscript && (
+                  <p className="voice-help">
+                    {speechOnlyInput
+                      ? "Tap Start speaking to turn your speech into journal text."
+                      : "Your microphone will only be used after you tap the button."}
+                  </p>
+                )}
               </div>
             </div>
           )}
@@ -875,7 +1028,7 @@ export default function JournalDashboard({
             type="button"
             className="sync-button"
             onClick={() => void saveEntry("saved")}
-            disabled={saveInProgress || (activeTab === "voice" && (voiceRecording || !voiceAudioDataUrl))}
+            disabled={saveInProgress || (activeTab === "voice" && voiceSaveBlocked)}
           >
             <img src={asset("bc582")} alt="" />
             {saveInProgress ? "Saving Journal Entry…" : saved ? "Saved ✓ · Save again" : "Save Journal Entry"}
@@ -1213,10 +1366,10 @@ export default function JournalDashboard({
                         </button>
                       </div>
                       {entry.content && <p>{entry.content}</p>}
-                      {entry.audioDataUrl && (
+                      {(entry.audioDataUrl || archivedAudioUrls[entry.id]) && (
                         <audio
                           controls
-                          src={entry.audioDataUrl}
+                          src={entry.audioDataUrl || archivedAudioUrls[entry.id]}
                           aria-label="Recorded voice reflection"
                         />
                       )}
