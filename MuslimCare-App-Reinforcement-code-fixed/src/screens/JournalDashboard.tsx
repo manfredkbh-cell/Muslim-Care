@@ -43,7 +43,6 @@ declare global {
   }
 }
 
-const defaultReflection = `Alhamdulillah, took 10 minutes after Dhuhr to step away from my laptop. The 4-7-8 breathing calmed my racing mind, and reciting Surah Ad-Duha reminded me that difficult moments are only temporary seasons of growth.`
 const voiceBars = [11, 21, 15, 25, 17, 28, 22, 13, 20, 24, 17, 27, 11, 18, 14]
 const maxImageSize = 10 * 1024 * 1024
 const speechLanguages = [
@@ -307,7 +306,7 @@ export default function JournalDashboard({
   const [adhkarDone, setAdhkarDone] = useState(true)
   const [mood, setMood] = useState("Alhamdulillah")
   const [energy, setEnergy] = useState(4)
-  const [reflection, setReflection] = useState(defaultReflection)
+  const [reflection, setReflection] = useState("")
   const [voiceRecording, setVoiceRecording] = useState(false)
   const [voiceSeconds, setVoiceSeconds] = useState(0)
   const [voiceAudioBlob, setVoiceAudioBlob] = useState<Blob | null>(null)

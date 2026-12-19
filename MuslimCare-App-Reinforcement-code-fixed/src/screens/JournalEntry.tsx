@@ -13,7 +13,6 @@ const moods = [
   { id: "restless", title: "Restless Mind", description: "Surrendering worry" },
 ]
 
-const defaultReflection = `Today the workload felt overwhelming and my body was craving rest before Isha. I reminded myself that even pausing to breathe with bismillah is an act of mindfulness. Going to bed with Dhikr, leaving unresolved deadlines in His hands...`
 const maxImageSize = 10 * 1024 * 1024
 
 type JournalImage = {
@@ -31,7 +30,7 @@ export default function JournalEntry({
   onSave: () => void
 }) {
   const [mood, setMood] = useState("sakinah")
-  const [reflection, setReflection] = useState(defaultReflection)
+  const [reflection, setReflection] = useState("")
   const [tags, setTags] = useState([
     "#PhysicalHealth",
     "#Tawakkul",
