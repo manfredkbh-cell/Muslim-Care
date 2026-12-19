@@ -4,8 +4,6 @@
 .jd-brand-title { display: flex; align-items: center; gap: 4px; }
 .jd-brand-title img { width: 15px; height: 15px; }
 .jd-brand-title strong { color: #191c1c; font-family: 'Outfit:SemiBold'; font-size: 16px; line-height: 22px; }
-.jd-brand-col small { display: flex; align-items: center; gap: 4px; color: #6f7975; font-family: 'Outfit:SemiBold'; font-size: 10px; line-height: 14px; letter-spacing: .5px; }
-.jd-brand-col small img { width: 8px; height: 10px; }
 .jd-header-actions { position: relative; display: flex; align-items: center; gap: 4px; }
 .jd-header-actions > button { position: relative; display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; border-radius: 50%; }
 .jd-header-actions > button:first-child img { width: 14.667px; height: 18.333px; }

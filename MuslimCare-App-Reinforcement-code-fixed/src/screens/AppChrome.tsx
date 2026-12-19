@@ -19,7 +19,7 @@ export function AppHeader({ section, profileName }: { section: string; profileNa
     <header className="core-header">
       <div className="core-brand">
         <img src={asset('a349e', 'png')} alt="" />
-        <div><span><strong>MuslimCare</strong><i />{section}</span><small><img src={asset('434ed')} alt="" />London, UK • Shafi'i</small></div>
+        <div><span><strong>MuslimCare</strong><i />{section}</span></div>
       </div>
       <div className="core-header-actions">
         <button type="button" aria-label="Notifications" onClick={() => setNotice((value) => !value)}><img src={asset('4980d')} alt="" /><i /></button>

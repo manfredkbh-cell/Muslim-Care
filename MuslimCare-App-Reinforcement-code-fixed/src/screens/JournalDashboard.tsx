@@ -728,10 +728,6 @@ export default function JournalDashboard({
             <img src={asset("c5465")} alt="" />
             <strong>MuslimCare • Journal</strong>
           </div>
-          <small>
-            <img src={asset("9daf3")} alt="" />
-            London, UK • Shafi&apos;i
-          </small>
         </div>
         <div className="jd-header-actions">
           <button
