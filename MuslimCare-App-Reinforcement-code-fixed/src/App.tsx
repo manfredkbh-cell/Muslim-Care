@@ -5,14 +5,13 @@ import ChallengeDetails from "./screens/ChallengeDetails"
 import Dashboard from "./screens/Dashboard"
 import GrowthTree from "./screens/GrowthTree"
 import Home from "./screens/Home"
-import JournalEntry from "./screens/JournalEntry"
 import JournalDashboard from "./screens/JournalDashboard"
 import Login from "./screens/Login"
 import Programs from "./screens/Programs"
 import Tracker from "./screens/Tracker"
 
 export type MainSection = "home" | "assess" | "tracker" | "journal" | "programs"
-type Screen = MainSection | "dashboard" | "challenge-details" | "journal-entry" | "growth-tree"
+type Screen = MainSection | "dashboard" | "challenge-details" | "growth-tree"
 
 export default function App() {
   const [profileName, setProfileName] = useState<string | null>(null)
@@ -34,13 +33,6 @@ export default function App() {
       <ChallengeDetails
         onBack={() => navigate("dashboard")}
         onStart={() => navigate("tracker")}
-      />
-    )
-  } else if (screen === "journal-entry") {
-    activeScreen = (
-      <JournalEntry
-        onBack={() => navigate("tracker")}
-        onSave={() => navigate("journal")}
       />
     )
   } else if (screen === "journal") {
@@ -68,8 +60,12 @@ export default function App() {
     activeScreen = (
       <Tracker
         onStartNew={() => navigate("dashboard")}
-        onLogAction={() => navigate("journal-entry")}
         onNavigate={(destination) => navigate(destination)}
+        profileName={profileName}
+        onSignOut={() => {
+          setProfileName(null)
+          navigate("home")
+        }}
       />
     )
   } else if (screen === "assess") {
