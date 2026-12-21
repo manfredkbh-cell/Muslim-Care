@@ -1340,6 +1340,9 @@ export default function JournalDashboard({
                             <span className="entry-day">
                               {getEntryDayLabel(entry.createdAt)}
                             </span>
+                            {entry.status === "draft" && (
+                              <span className="entry-draft">Draft</span>
+                            )}
                           </div>
                           <time dateTime={entry.createdAt}>
                             {new Intl.DateTimeFormat("en-GB", {
@@ -1382,7 +1385,7 @@ export default function JournalDashboard({
                       <div className="archive-entry-meta">
                         <span>{entry.mood}</span>
                         <span>Energy {entry.energy}/5</span>
-                        <span>{entry.status}</span>
+                        {entry.status === "saved" && <span>Saved</span>}
                       </div>
                     </article>
                   ))}

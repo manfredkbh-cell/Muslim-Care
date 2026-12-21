@@ -471,6 +471,7 @@
 .entry-mode.voice { background: #fff3ca; color: #735c00; }
 .entry-mode.photo { background: #e9e5f8; color: #4c426d; }
 .entry-day { padding: 3px 8px; border-radius: 999px; background: #00493b; color: white; font-family: 'Outfit:SemiBold'; font-size: 9px; }
+.entry-draft { padding: 3px 8px; border-radius: 999px; background: #fed65b; color: #00493b; font-family: 'Outfit:SemiBold'; font-size: 9px; text-transform: uppercase; }
 .archive-entry time { color: #6f7975; font-size: 10px; }
 .archive-entry-head button { color: #8a3b2f; font-family: 'Outfit:Medium'; font-size: 10px; }
 .archive-entry > p { display: -webkit-box; overflow: hidden; color: #3f4945; font-size: 12px; line-height: 19px; -webkit-box-orient: vertical; -webkit-line-clamp: 4; }
