@@ -719,6 +719,12 @@ export default function JournalDashboard({
   const voiceSaveBlocked =
     voiceRecording ||
     (speechOnlyInput ? !voiceTranscript.trim() : !voiceAudioBlob)
+  const selectCaptureTab = (tab: CaptureTab) => {
+    setActiveTab(tab)
+    setSaved(false)
+    setDrafted(false)
+    setRewardNotice(null)
+  }
 
   return (
     <div className="journal-dashboard">
@@ -785,7 +791,7 @@ export default function JournalDashboard({
             role="tab"
             aria-selected={activeTab === "text"}
             className={activeTab === "text" ? "active" : ""}
-            onClick={() => setActiveTab("text")}
+            onClick={() => selectCaptureTab("text")}
           >
             <img src={asset("97d13")} alt="" />
             <span>Text</span>
@@ -795,7 +801,7 @@ export default function JournalDashboard({
             role="tab"
             aria-selected={activeTab === "voice"}
             className={activeTab === "voice" ? "active" : ""}
-            onClick={() => setActiveTab("voice")}
+            onClick={() => selectCaptureTab("voice")}
           >
             <img src={asset("81615")} alt="" />
             <span>Voice</span>
@@ -805,7 +811,7 @@ export default function JournalDashboard({
             role="tab"
             aria-selected={activeTab === "photo"}
             className={activeTab === "photo" ? "active" : ""}
-            onClick={() => setActiveTab("photo")}
+            onClick={() => selectCaptureTab("photo")}
           >
             <img src="/assets/journal-add-image.svg" alt="" />
             <span>Photo</span>
@@ -1357,10 +1363,14 @@ export default function JournalDashboard({
                         </div>
                         <button
                           type="button"
+                          className="archive-delete-button"
                           onClick={() => void deleteEntry(entry.id)}
                           aria-label={`Delete ${entry.mode} journal entry`}
+                          title="Delete journal entry"
                         >
-                          Delete
+                          <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3 6h18M8 6V4h8v2m3 0-.9 14H5.9L5 6m4 4v7m6-7v7" />
+                          </svg>
                         </button>
                       </div>
                       {entry.content && <p>{entry.content}</p>}

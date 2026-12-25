@@ -85,6 +85,7 @@ export default function App() {
       <Home
         name={profileName}
         onNavigate={(destination) => navigate(destination)}
+        onOpenGrowthTree={() => navigate("growth-tree")}
       />
     )
   }
