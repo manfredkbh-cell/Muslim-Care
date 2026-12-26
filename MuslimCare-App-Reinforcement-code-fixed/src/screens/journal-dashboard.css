@@ -11,10 +11,7 @@
 .jd-avatar img { width: 12px; height: 12px; }
 .jd-notice { position: absolute; top: 48px; right: 0; width: 190px; padding: 10px 12px; border-radius: 10px; background: white; color: #3f4945; box-shadow: 0 8px 24px rgb(11 83 69 / 14%); font-size: 12px; line-height: 18px; }
 
-.jd-main { display: flex; flex-direction: column; padding: 64px 16px 112px; }
-.jd-links { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; }
-.jd-links > button:first-child { display: flex; align-items: center; gap: 6px; color: #00493b; font-family: 'Outfit:Medium'; font-size: 12px; line-height: 16px; letter-spacing: .36px; }
-.jd-links > button:first-child img { width: 12px; height: 12px; }
+.jd-main { display: flex; flex-direction: column; padding: 64px 16px 144px; }
 .jd-growth-tree-pill { display: flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: #eceeed; color: #00493b; font-family: 'Outfit:Medium'; font-size: 12px; line-height: 16px; letter-spacing: .36px; }
 .jd-growth-tree-pill img { width: 11px; height: 11px; }
 
@@ -30,13 +27,6 @@
 .pill-psychological { background: #fff3cc; color: #604b00; }
 .pill-social { background: #e5f1fb; color: #174b72; }
 .pill-spiritual { background: #f0eafa; color: #503878; }
-
-.jd-mode-switcher { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 4px; border-radius: 16px; background: #f2f4f3; box-shadow: 0 1px 1px rgb(0 0 0 / 5%); }
-.jd-mode-switcher button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 12px; border-radius: 12px; color: #3f4945; font-family: 'Outfit:SemiBold'; font-size: 16px; line-height: 22px; letter-spacing: .28px; }
-.jd-mode-switcher button img { width: 14px; height: 14px; }
-.jd-mode-switcher button.active { background: #0e6251; color: white; box-shadow: 0 1px 1px rgb(0 0 0 / 5%); }
-.jd-mode-switcher button.active img { filter: brightness(0) invert(1); }
-.jd-mode-hint { padding: 8px 0 16px; color: #6f7975; font-family: 'Outfit:SemiBold'; font-size: 10px; line-height: 14px; letter-spacing: .5px; text-align: center; }
 
 .composer-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: white; box-shadow: 0 4px 20px -2px rgb(11 83 69 / 6%); }
 .daily-muhasabah-prompt { display: flex; align-items: flex-start; gap: 10px; padding: 14px; border-radius: 12px; background: #f2f4f3; }
@@ -119,7 +109,7 @@
 .journal-progress-shortcut { width: 100%; min-height: 48px; border-radius: 10px; background: #f2f4f3; color: #00493b; font-family: 'Outfit:SemiBold'; font-size: 13px; cursor: pointer; }
 .journal-progress-shortcut:hover { background: #e6efeb; }
 .journal-save-confirmation { color: #00493b; font-family: 'Outfit:Medium'; font-size: 12px; line-height: 18px; text-align: center; }
-.journal-archive { scroll-margin-top: 76px; }
+.journal-archive, #journal-composer { scroll-margin-top: 76px; }
 .voice-restart-btn:focus-visible,
 .sync-button:focus-visible,
 .save-draft:focus-visible { outline: 3px solid #f3c84b; outline-offset: 3px; }
@@ -483,6 +473,13 @@
 .archive-entry-meta { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
 .archive-entry-meta span { padding: 3px 7px; border-radius: 999px; background: #f2f4f3; color: #6f7975; font-size: 9px; text-transform: capitalize; }
 
+.jd-journal-nav { position: fixed; bottom: 64px; left: 50%; z-index: 41; display: grid; width: min(100%, 430px); height: 64px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 4px 10px; transform: translateX(-50%); border-top: 1px solid rgb(0 73 59 / 8%); background: rgb(255 255 255 / 96%); box-shadow: 0 -4px 16px rgb(0 73 59 / 8%); backdrop-filter: blur(24px); }
+.jd-journal-nav button { display: flex; min-width: 0; height: 52px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; color: #3f4945; font-family: 'Outfit:SemiBold'; font-size: 11px; line-height: 14px; }
+.jd-journal-nav button img { width: 18px; height: 18px; object-fit: contain; }
+.jd-journal-nav button.active { background: #0e6251; color: white; }
+.jd-journal-nav button.active img { filter: brightness(0) invert(1); }
+.jd-journal-nav button:focus-visible { outline: 3px solid #d5ac20; outline-offset: 1px; }
+
 .jd-bottom-wrap { position: fixed; bottom: 8px; left: 50%; z-index: 40; width: min(100%, 430px); padding: 0 16px; transform: translateX(-50%); }
 .jd-bottom-nav { display: flex; height: 64px; align-items: center; justify-content: space-around; padding: 0 4px; border-radius: 999px; background: rgb(255 255 255 / 85%); box-shadow: 0 4px 20px -2px rgb(11 83 69 / 8%); backdrop-filter: blur(24px); }
 .jd-bottom-nav button { display: flex; min-width: 56px; height: 48px; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: #3f4945; font-family: 'Outfit:SemiBold'; font-size: 10px; line-height: 14px; }
@@ -490,7 +487,7 @@
 .jd-bottom-nav button.active { color: #0e6251; }
 .jd-bottom-nav button i { width: 4px; height: 4px; border-radius: 50%; background: #0e6251; }
 
-@media (max-width: 370px) { .jd-main { padding-inline: 12px; }.jd-bottom-nav button { min-width: 50px; }.jd-bottom-wrap { padding-inline: 12px; } }
+@media (max-width: 370px) { .jd-main { padding-inline: 12px; }.jd-journal-nav { padding-inline: 6px; }.jd-bottom-nav button { min-width: 50px; }.jd-bottom-wrap { padding-inline: 12px; } }
 
 .voice-capture {
   display: flex;

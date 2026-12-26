@@ -302,6 +302,9 @@ export default function JournalDashboard({
   onOpenGrowthTree?: () => void
 }) {
   const [activeTab, setActiveTab] = useState<CaptureTab>("text")
+  const [activeJournalShortcut, setActiveJournalShortcut] = useState<
+    CaptureTab | "progress"
+  >("text")
   const [breathingDone, setBreathingDone] = useState(true)
   const [adhkarDone, setAdhkarDone] = useState(true)
   const [mood, setMood] = useState("Alhamdulillah")
@@ -721,9 +724,35 @@ export default function JournalDashboard({
     (speechOnlyInput ? !voiceTranscript.trim() : !voiceAudioBlob)
   const selectCaptureTab = (tab: CaptureTab) => {
     setActiveTab(tab)
+    setActiveJournalShortcut(tab)
     setSaved(false)
     setDrafted(false)
     setRewardNotice(null)
+    if (activeJournalShortcut === "progress") {
+      window.setTimeout(
+        () =>
+          document
+            .getElementById("journal-composer")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        50,
+      )
+    }
+  }
+  const openJournalProgress = () => {
+    setActiveJournalShortcut("progress")
+    setArchiveOpen(true)
+    window.setTimeout(
+      () =>
+        document
+          .getElementById("journal-archive-panel")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      50,
+    )
+  }
+  const toggleJournalArchive = () => {
+    const nextValue = !archiveOpen
+    setArchiveOpen(nextValue)
+    setActiveJournalShortcut(nextValue ? "progress" : activeTab)
   }
 
   return (
@@ -755,13 +784,6 @@ export default function JournalDashboard({
       </header>
 
       <main className="jd-main">
-        <div className="jd-links">
-          <button type="button" onClick={() => onNavigate("tracker")}>
-            <img src={asset("c4d22")} alt="" />
-            Challenges
-          </button>
-        </div>
-
         <section className="jd-intro">
           <h1>Well-being Journal</h1>
           <p>
@@ -781,47 +803,7 @@ export default function JournalDashboard({
           </div>
         </section>
 
-        <div
-          className="jd-mode-switcher"
-          role="tablist"
-          aria-label="Journal input mode"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "text"}
-            className={activeTab === "text" ? "active" : ""}
-            onClick={() => selectCaptureTab("text")}
-          >
-            <img src={asset("97d13")} alt="" />
-            <span>Text</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "voice"}
-            className={activeTab === "voice" ? "active" : ""}
-            onClick={() => selectCaptureTab("voice")}
-          >
-            <img src={asset("81615")} alt="" />
-            <span>Voice</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "photo"}
-            className={activeTab === "photo" ? "active" : ""}
-            onClick={() => selectCaptureTab("photo")}
-          >
-            <img src="/assets/journal-add-image.svg" alt="" />
-            <span>Photo</span>
-          </button>
-        </div>
-        <p className="jd-mode-hint">
-          Switch tabs anytime to capture thoughts your way without clutter.
-        </p>
-
-        <section className="composer-card">
+        <section className="composer-card" id="journal-composer">
           <div className="daily-muhasabah-prompt">
             <img src={asset("1869b")} alt="" />
             <div>
@@ -1047,10 +1029,7 @@ export default function JournalDashboard({
           <button
             type="button"
             className="journal-progress-shortcut"
-            onClick={() => {
-              setArchiveOpen(true)
-              window.setTimeout(() => document.getElementById("journal-archive-panel")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50)
-            }}
+            onClick={openJournalProgress}
           >
             View saved journal progress ({savedArchive.length})
           </button>
@@ -1140,7 +1119,7 @@ export default function JournalDashboard({
           className="archive-spotlight-button"
           aria-expanded={archiveOpen}
           aria-controls="journal-archive-panel"
-          onClick={() => setArchiveOpen((value) => !value)}
+          onClick={toggleJournalArchive}
         >
           <span className="archive-spotlight-icon">
             <img src={asset("19a14")} alt="" />
@@ -1406,6 +1385,44 @@ export default function JournalDashboard({
         )}
       </main>
 
+      <nav className="jd-journal-nav" aria-label="Journal shortcuts">
+        <button
+          type="button"
+          className={activeJournalShortcut === "text" ? "active" : ""}
+          aria-pressed={activeJournalShortcut === "text"}
+          onClick={() => selectCaptureTab("text")}
+        >
+          <img src={asset("97d13")} alt="" />
+          <span>Text</span>
+        </button>
+        <button
+          type="button"
+          className={activeJournalShortcut === "voice" ? "active" : ""}
+          aria-pressed={activeJournalShortcut === "voice"}
+          onClick={() => selectCaptureTab("voice")}
+        >
+          <img src={asset("81615")} alt="" />
+          <span>Voice</span>
+        </button>
+        <button
+          type="button"
+          className={activeJournalShortcut === "photo" ? "active" : ""}
+          aria-pressed={activeJournalShortcut === "photo"}
+          onClick={() => selectCaptureTab("photo")}
+        >
+          <img src="/assets/journal-add-image.svg" alt="" />
+          <span>Photo</span>
+        </button>
+        <button
+          type="button"
+          className={activeJournalShortcut === "progress" ? "active" : ""}
+          aria-pressed={activeJournalShortcut === "progress"}
+          onClick={openJournalProgress}
+        >
+          <img src={asset("19a14")} alt="" />
+          <span>Progress</span>
+        </button>
+      </nav>
       <PrimaryNav active="journal" onNavigate={onNavigate} />
     </div>
   )
