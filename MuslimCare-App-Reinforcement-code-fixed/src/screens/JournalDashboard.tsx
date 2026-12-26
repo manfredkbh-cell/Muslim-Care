@@ -333,7 +333,7 @@ export default function JournalDashboard({
   const [archive, setArchive] = useState<JournalArchiveEntry[]>([])
   const [archiveError, setArchiveError] = useState("")
   const [archiveLoading, setArchiveLoading] = useState(true)
-  const [archiveOpen, setArchiveOpen] = useState(false)
+  const [archiveOpen, setArchiveOpen] = useState(true)
   const [archivedAudioUrls, setArchivedAudioUrls] = useState<
     Record<string, string>
   >({})
