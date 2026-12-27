@@ -302,9 +302,9 @@ export default function JournalDashboard({
   onOpenGrowthTree?: () => void
 }) {
   const [activeTab, setActiveTab] = useState<CaptureTab>("text")
-  const [activeJournalShortcut, setActiveJournalShortcut] = useState<
-    CaptureTab | "progress"
-  >("text")
+  const [activeView, setActiveView] = useState<"writing" | "progress">(
+    "writing",
+  )
   const [mood, setMood] = useState("Alhamdulillah")
   const [energy, setEnergy] = useState(4)
   const [reflection, setReflection] = useState("")
@@ -334,7 +334,6 @@ export default function JournalDashboard({
   const [archive, setArchive] = useState<JournalArchiveEntry[]>([])
   const [archiveError, setArchiveError] = useState("")
   const [archiveLoading, setArchiveLoading] = useState(true)
-  const [archiveOpen, setArchiveOpen] = useState(true)
   const [archivedAudioUrls, setArchivedAudioUrls] = useState<
     Record<string, string>
   >({})
@@ -722,35 +721,9 @@ export default function JournalDashboard({
     (speechOnlyInput ? !voiceTranscript.trim() : !voiceAudioBlob)
   const selectCaptureTab = (tab: CaptureTab) => {
     setActiveTab(tab)
-    setActiveJournalShortcut(tab)
     setSaved(false)
     setDrafted(false)
     setRewardNotice(null)
-    if (activeJournalShortcut === "progress") {
-      window.setTimeout(
-        () =>
-          document
-            .getElementById("journal-composer")
-            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-        50,
-      )
-    }
-  }
-  const openJournalProgress = () => {
-    setActiveJournalShortcut("progress")
-    setArchiveOpen(true)
-    window.setTimeout(
-      () =>
-        document
-          .getElementById("journal-archive-panel")
-          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      50,
-    )
-  }
-  const toggleJournalArchive = () => {
-    const nextValue = !archiveOpen
-    setArchiveOpen(nextValue)
-    setActiveJournalShortcut(nextValue ? "progress" : activeTab)
   }
 
   return (
@@ -795,7 +768,59 @@ export default function JournalDashboard({
           </div>
         </section>
 
+        <div className="jd-view-toggle" role="tablist" aria-label="Journal views">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "writing"}
+            className={activeView === "writing" ? "active" : ""}
+            onClick={() => setActiveView("writing")}
+          >
+            Journal Writing
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "progress"}
+            className={activeView === "progress" ? "active" : ""}
+            onClick={() => setActiveView("progress")}
+          >
+            Journal Progress
+          </button>
+        </div>
+
+        {activeView === "writing" && (
         <section className="composer-card" id="journal-composer">
+          <div className="capture-method-select" role="tablist" aria-label="Input method">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "text"}
+              className={activeTab === "text" ? "active" : ""}
+              onClick={() => selectCaptureTab("text")}
+            >
+              Text
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "voice"}
+              className={activeTab === "voice" ? "active" : ""}
+              onClick={() => selectCaptureTab("voice")}
+            >
+              Voice
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "photo"}
+              className={activeTab === "photo" ? "active" : ""}
+              onClick={() => selectCaptureTab("photo")}
+            >
+              Image
+            </button>
+          </div>
+
           <div className="daily-muhasabah-prompt">
             <img src={asset("1869b")} alt="" />
             <div>
@@ -820,10 +845,6 @@ export default function JournalDashboard({
               />
               <div className="composer-text-meta">
                 <span>{wordCount} words</span>
-                <span>
-                  <img src={asset("712bb")} alt="" />
-                  End-to-end Encrypted
-                </span>
               </div>
             </div>
           )}
@@ -1020,64 +1041,10 @@ export default function JournalDashboard({
             </div>
           )}
         </section>
-
-        <aside className="journal-affirmation">
-          <img src={asset("3be82")} alt="" />
-          <div>
-            <blockquote>
-              “Verily, in the remembrance of Allah do hearts find rest.”
-            </blockquote>
-            <small>— Surah Ar-Ra&apos;d (13:28)</small>
-          </div>
-        </aside>
-
-        {onOpenGrowthTree && (
-          <button
-            type="button"
-            className="jd-growth-tree-cta"
-            onClick={onOpenGrowthTree}
-          >
-            <span className="jd-growth-tree-copy">
-              <small>SPIRITUAL GROWTH</small>
-              <strong>Open Growth Tree</strong>
-              <span>Level {journalTreeLevel} • View your journal rewards</span>
-            </span>
-            <span className="jd-growth-tree-arrow">
-              <img src={asset("900f6")} alt="" />
-            </span>
-          </button>
         )}
 
-        <button
-          type="button"
-          className="archive-spotlight-button"
-          aria-expanded={archiveOpen}
-          aria-controls="journal-archive-panel"
-          onClick={toggleJournalArchive}
-        >
-          <span className="archive-spotlight-icon">
-            <img src={asset("19a14")} alt="" />
-          </span>
-          <span className="archive-spotlight-copy">
-            <small>YOUR REFLECTION JOURNEY</small>
-            <strong>
-              {archiveOpen ? "Close Journal Archive" : "Open Journal Progress"}
-            </strong>
-            <span>
-              {archive.length
-                ? `${archive.length} entries saved on this device`
-                : "Your entries, insights, and Growth Tree rewards"}
-            </span>
-          </span>
-          <span className="archive-spotlight-count">{archive.length}</span>
-        </button>
-
-        {archiveOpen && (
-          <section
-            className="journal-archive"
-            id="journal-archive-panel"
-            aria-labelledby="archive-title"
-          >
+        {activeView === "progress" && (
+        <>
             <div className="archive-heading">
               <div>
                 <span className="archive-eyebrow">
@@ -1296,50 +1263,28 @@ export default function JournalDashboard({
                     </article>
                   ))}
                 </div>
+                {onOpenGrowthTree && (
+                  <button
+                    type="button"
+                    className="jd-growth-tree-cta"
+                    onClick={onOpenGrowthTree}
+                  >
+                    <span className="jd-growth-tree-copy">
+                      <small>SPIRITUAL GROWTH</small>
+                      <strong>Open Growth Tree</strong>
+                      <span>Level {journalTreeLevel} • View your journal rewards</span>
+                    </span>
+                    <span className="jd-growth-tree-arrow">
+                      <img src={asset("900f6")} alt="" />
+                    </span>
+                  </button>
+                )}
               </>
             )}
-          </section>
+        </>
         )}
       </main>
 
-      <nav className="jd-journal-nav" aria-label="Journal shortcuts">
-        <button
-          type="button"
-          className={activeJournalShortcut === "text" ? "active" : ""}
-          aria-pressed={activeJournalShortcut === "text"}
-          onClick={() => selectCaptureTab("text")}
-        >
-          <img src={asset("97d13")} alt="" />
-          <span>Text</span>
-        </button>
-        <button
-          type="button"
-          className={activeJournalShortcut === "voice" ? "active" : ""}
-          aria-pressed={activeJournalShortcut === "voice"}
-          onClick={() => selectCaptureTab("voice")}
-        >
-          <img src={asset("81615")} alt="" />
-          <span>Voice</span>
-        </button>
-        <button
-          type="button"
-          className={activeJournalShortcut === "photo" ? "active" : ""}
-          aria-pressed={activeJournalShortcut === "photo"}
-          onClick={() => selectCaptureTab("photo")}
-        >
-          <img src="/assets/journal-add-image.svg" alt="" />
-          <span>Photo</span>
-        </button>
-        <button
-          type="button"
-          className={activeJournalShortcut === "progress" ? "active" : ""}
-          aria-pressed={activeJournalShortcut === "progress"}
-          onClick={openJournalProgress}
-        >
-          <img src={asset("19a14")} alt="" />
-          <span>Progress</span>
-        </button>
-      </nav>
       <PrimaryNav active="journal" onNavigate={onNavigate} />
     </div>
   )
