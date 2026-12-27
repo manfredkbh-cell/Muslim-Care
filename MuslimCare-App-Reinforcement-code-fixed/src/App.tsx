@@ -1,5 +1,4 @@
 import { useState } from "react"
-import AiCompanion from "./screens/AiCompanion"
 import Assess from "./screens/Assess"
 import ChallengeDetails from "./screens/ChallengeDetails"
 import Dashboard from "./screens/Dashboard"
@@ -91,9 +90,6 @@ export default function App() {
   }
 
   return (
-    <>
-      {activeScreen}
-      <AiCompanion />
-    </>
+    activeScreen
   )
 }

@@ -122,37 +122,10 @@
   .voice-restart-btn { min-height: 72px; font-size: 17px; }
 }
 
-.linked-badges-block { display: flex; flex-direction: column; gap: 6px; padding-bottom: 4px; }
-.linked-badges-block > span { color: #3f4945; font-family: 'Outfit:SemiBold'; font-size: 10px; line-height: 14px; letter-spacing: .5px; }
-.linked-badges-block > div { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.linked-badge-green, .linked-badge-gold { display: flex; height: 22px; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: #eceeed; font-family: 'Outfit:SemiBold'; font-size: 10px; line-height: 14px; letter-spacing: .5px; }
-.linked-badge-green { color: #00493b; }
-.linked-badge-green img { width: 11.667px; height: 9.917px; }
-.linked-badge-gold { color: #735c00; }
-.linked-badge-gold img { width: 11.667px; height: 10.704px; }
-
 .sync-button { display: flex; width: 100%; align-items: center; justify-content: center; gap: 8px; padding: 14px 16px; border-radius: 12px; background: #0e6251; color: white; box-shadow: 0 1px 1px rgb(0 0 0 / 5%); font-family: 'Outfit:SemiBold'; font-size: 16px; line-height: 22px; letter-spacing: .28px; }
 .sync-button img { width: 15px; height: 15px; }
 .save-draft { width: 100%; padding: 8px 12px; border-radius: 8px; color: #6f7975; font-family: 'Outfit:Medium'; font-size: 12px; line-height: 16px; letter-spacing: .36px; text-align: center; }
 
-.linked-practices-card { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; padding: 16px; border-radius: 16px; background: white; box-shadow: 0 1px 1px rgb(0 0 0 / 5%); }
-.linked-practices-head { display: flex; align-items: center; justify-content: space-between; }
-.linked-practices-head > div { display: flex; align-items: center; gap: 8px; }
-.linked-practices-head > div img { width: 16.667px; height: 16.667px; }
-.linked-practices-head h2 { color: #191c1c; font-family: 'Outfit:SemiBold'; font-size: 16px; line-height: 22px; }
-.linked-practices-head > span { padding: 2px 8px; border-radius: 999px; background: rgb(167 241 219 / 40%); color: #00493b; font-family: 'Outfit:SemiBold'; font-size: 10px; line-height: 14px; letter-spacing: .5px; }
-.linked-practices-list { display: flex; flex-direction: column; gap: 8px; }
-.linked-practices-list button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 12px; background: #f2f4f3; text-align: left; }
-.practice-badge-icon { display: flex; width: 32px; height: 32px; flex: none; align-items: center; justify-content: center; border-radius: 8px; }
-.practice-badge-icon.green { background: #0e6251; }
-.practice-badge-icon.green img { width: 13.333px; height: 11.333px; }
-.practice-badge-icon.gold { background: #fed65b; }
-.practice-badge-icon.gold img { width: 14.667px; height: 13px; }
-.practice-row-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-.practice-row-copy strong { color: #191c1c; font-family: 'Outfit:Medium'; font-size: 12px; line-height: 16px; letter-spacing: .36px; }
-.practice-row-copy small { color: #6f7975; font-size: 12px; line-height: 18px; }
-.practice-check { width: 16.5px; height: 15.75px; flex: none; opacity: .3; transition: opacity .15s ease; }
-.practice-check.done { opacity: 1; }
 
 .journal-affirmation { display: flex; align-items: flex-start; gap: 12px; margin-top: 16px; padding: 16px; border-radius: 16px; background: linear-gradient(90deg, #0e6251, #006351); box-shadow: 0 1px 1px rgb(0 0 0 / 5%); }
 .journal-affirmation img { width: 22px; height: 18px; flex: none; margin-top: 2px; }
@@ -804,15 +777,16 @@
 .jd-image-heading > button {
   flex: none;
   align-items: center;
-  gap: 5px;
-  padding: 7px 9px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 10px 14px;
   border-radius: 8px;
   background: #a7f1db;
   color: #00493b;
   box-shadow: 0 1px 2px rgb(0 73 59 / 10%);
   font-family: 'Outfit:Medium';
-  font-size: 10px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 16px;
 }
 
 .jd-image-heading > button:disabled {
@@ -821,8 +795,8 @@
 }
 
 .jd-image-heading > button img {
-  width: 17px;
-  height: 17px;
+  width: 20px;
+  height: 20px;
 }
 
 .jd-image-heading > input {

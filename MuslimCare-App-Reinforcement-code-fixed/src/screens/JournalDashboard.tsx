@@ -305,9 +305,6 @@ export default function JournalDashboard({
   const [activeJournalShortcut, setActiveJournalShortcut] = useState<
     CaptureTab | "progress"
   >("text")
-  const [breathingDone, setBreathingDone] = useState(true)
-  const [adhkarDone, setAdhkarDone] = useState(true)
-  const [verseDone, setVerseDone] = useState(false)
   const [mood, setMood] = useState("Alhamdulillah")
   const [energy, setEnergy] = useState(4)
   const [reflection, setReflection] = useState("")
@@ -988,24 +985,6 @@ export default function JournalDashboard({
             </div>
           )}
 
-          <div className="linked-badges-block">
-            <span>Linked to Today&apos;s Practices:</span>
-            <div>
-              <span className="linked-badge-green">
-                <img src={asset("3d9df")} alt="" />
-                Box Breathing (8m completed)
-              </span>
-              <span className="linked-badge-gold">
-                <img src={asset("62bc5")} alt="" />
-                Morning Adhkar (Done)
-              </span>
-              <span className="linked-badge-green">
-                <img src={asset("3d9df")} alt="" />
-                Daily Verse — Surah Ar-Ra&apos;d (13:28)
-              </span>
-            </div>
-          </div>
-
           <button
             type="button"
             className="sync-button"
@@ -1025,13 +1004,6 @@ export default function JournalDashboard({
           </button>
           {archiveError && <p className="archive-error" role="alert">{archiveError}</p>}
           {saved && !archiveError && <p className="journal-save-confirmation" role="status">Saved on this device. Find it in Journal Progress below.</p>}
-          <button
-            type="button"
-            className="journal-progress-shortcut"
-            onClick={openJournalProgress}
-          >
-            View saved journal progress ({savedArchive.length})
-          </button>
           {rewardNotice && (
             <div className="journal-reward-notice" role="status">
               <span className={`reward-sticker ${rewardNotice.tone}`}>
@@ -1049,79 +1021,6 @@ export default function JournalDashboard({
               )}
             </div>
           )}
-        </section>
-
-        <section className="linked-practices-card">
-          <div className="linked-practices-head">
-            <div>
-              <img src={asset("5d330")} alt="" />
-              <h2>Today&apos;s Linked Practices</h2>
-            </div>
-            <span>Active</span>
-          </div>
-          <div className="linked-practices-list">
-            <button
-              type="button"
-              onClick={() => setBreathingDone((value) => !value)}
-            >
-              <span className="practice-badge-icon green">
-                <img src={asset("c37c6")} alt="" />
-              </span>
-              <span className="practice-row-copy">
-                <strong>Guided Box Breathing</strong>
-                <small>8 min • Calm: 2.0 → 4.5</small>
-              </span>
-              <img
-                className={
-                  breathingDone ? "practice-check done" : "practice-check"
-                }
-                src={asset("f9c84")}
-                alt=""
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => setAdhkarDone((value) => !value)}
-            >
-              <span className="practice-badge-icon gold">
-                <img src={asset("6a810")} alt="" />
-              </span>
-              <span className="practice-row-copy">
-                <strong>Morning &amp; Evening Adhkar</strong>
-                <small>
-                  {adhkarDone ? "100% completed today" : "Scheduled for today"}
-                </small>
-              </span>
-              <img
-                className={
-                  adhkarDone ? "practice-check done" : "practice-check"
-                }
-                src={asset("f9c84")}
-                alt=""
-              />
-            </button>
-            <button
-              type="button"
-              onClick={() => setVerseDone((value) => !value)}
-            >
-              <span className="practice-badge-icon green">
-                <img src={asset("3d9df")} alt="" />
-              </span>
-              <span className="practice-row-copy">
-                <strong>Daily Verse</strong>
-                <small>
-                  “In the remembrance of Allah do hearts find rest.” — Surah Ar-Ra&apos;d (13:28)
-                </small>
-              </span>
-              <img
-                className={
-                  verseDone ? "practice-check done" : "practice-check"
-                }
-                src={asset("f9c84")}
-                alt=""
-              />
-            </button>
-          </div>
         </section>
 
         <aside className="journal-affirmation">
