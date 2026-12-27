@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { MainSection } from "../App"
+import GrowthTree from "./GrowthTree"
+import GrowthTreeSimple from "./GrowthTreeSimple"
 import {
   getStickerForSequence,
   type EncouragementSticker,
@@ -296,15 +298,17 @@ const analyzeWellness = (
 
 export default function JournalDashboard({
   onNavigate,
-  onOpenGrowthTree,
+  treeMode = "original",
+  initialView = "writing",
 }: {
   onNavigate: (destination: MainSection) => void
-  onOpenGrowthTree?: () => void
+  treeMode?: "original" | "simple"
+  initialView?: "writing" | "progress" | "growth-tree"
 }) {
   const [activeTab, setActiveTab] = useState<CaptureTab>("text")
-  const [activeView, setActiveView] = useState<"writing" | "progress">(
-    "writing",
-  )
+  const [activeView, setActiveView] = useState<
+    "writing" | "progress" | "growth-tree"
+  >(initialView)
   const [mood, setMood] = useState("Alhamdulillah")
   const [energy, setEnergy] = useState(4)
   const [reflection, setReflection] = useState("")
@@ -699,7 +703,6 @@ export default function JournalDashboard({
     ? reflection.trim().split(/\s+/).length
     : 0
   const savedArchive = archive.filter((entry) => entry.status === "saved")
-  const journalTreeLevel = Math.min(Math.floor((savedArchive.length * 15) / 125) + 1, 7)
   const todaySavedCount = savedArchive.filter(
     (entry) => getEntryDayLabel(entry.createdAt) === "Today",
   ).length
@@ -786,6 +789,15 @@ export default function JournalDashboard({
             onClick={() => setActiveView("progress")}
           >
             Journal Progress
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === "growth-tree"}
+            className={activeView === "growth-tree" ? "active" : ""}
+            onClick={() => setActiveView("growth-tree")}
+          >
+            Growth Tree
           </button>
         </div>
 
@@ -1033,11 +1045,12 @@ export default function JournalDashboard({
                 <strong>{rewardNotice.name}</strong>
                 <p>{rewardNotice.message}</p>
               </span>
-              {onOpenGrowthTree && (
-                <button type="button" onClick={onOpenGrowthTree}>
-                  View tree
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => setActiveView("growth-tree")}
+              >
+                View tree
+              </button>
             </div>
           )}
         </section>
@@ -1263,25 +1276,13 @@ export default function JournalDashboard({
                     </article>
                   ))}
                 </div>
-                {onOpenGrowthTree && (
-                  <button
-                    type="button"
-                    className="jd-growth-tree-cta"
-                    onClick={onOpenGrowthTree}
-                  >
-                    <span className="jd-growth-tree-copy">
-                      <small>SPIRITUAL GROWTH</small>
-                      <strong>Open Growth Tree</strong>
-                      <span>Level {journalTreeLevel} • View your journal rewards</span>
-                    </span>
-                    <span className="jd-growth-tree-arrow">
-                      <img src={asset("900f6")} alt="" />
-                    </span>
-                  </button>
-                )}
               </>
             )}
         </>
+        )}
+
+        {activeView === "growth-tree" && (
+          treeMode === "simple" ? <GrowthTreeSimple /> : <GrowthTree />
         )}
       </main>
 

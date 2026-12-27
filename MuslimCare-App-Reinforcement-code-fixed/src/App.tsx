@@ -1,8 +1,7 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Assess from "./screens/Assess"
 import ChallengeDetails from "./screens/ChallengeDetails"
 import Dashboard from "./screens/Dashboard"
-import GrowthTree from "./screens/GrowthTree"
 import Home from "./screens/Home"
 import JournalDashboard from "./screens/JournalDashboard"
 import Login from "./screens/Login"
@@ -15,6 +14,19 @@ type Screen = MainSection | "dashboard" | "challenge-details" | "growth-tree"
 export default function App() {
   const [profileName, setProfileName] = useState<string | null>(null)
   const [screen, setScreen] = useState<Screen>("home")
+  const [simpleTree, setSimpleTree] = useState(
+    () => new URLSearchParams(window.location.search).get("tree") !== "original",
+  )
+
+  useEffect(() => {
+    const onPopState = () => {
+      setSimpleTree(
+        new URLSearchParams(window.location.search).get("tree") !== "original",
+      )
+    }
+    window.addEventListener("popstate", onPopState)
+    return () => window.removeEventListener("popstate", onPopState)
+  }, [])
 
   if (profileName === null) {
     return <Login onContinue={setProfileName} />
@@ -38,14 +50,7 @@ export default function App() {
     activeScreen = (
       <JournalDashboard
         onNavigate={(destination) => navigate(destination)}
-        onOpenGrowthTree={() => navigate("growth-tree")}
-      />
-    )
-  } else if (screen === "growth-tree") {
-    activeScreen = (
-      <GrowthTree
-        onBack={() => navigate("journal")}
-        onNavigate={(destination) => navigate(destination)}
+        treeMode={simpleTree ? "simple" : "original"}
       />
     )
   } else if (screen === "dashboard") {
@@ -84,7 +89,7 @@ export default function App() {
       <Home
         name={profileName}
         onNavigate={(destination) => navigate(destination)}
-        onOpenGrowthTree={() => navigate("growth-tree")}
+        onOpenGrowthTree={() => navigate("journal")}
       />
     )
   }

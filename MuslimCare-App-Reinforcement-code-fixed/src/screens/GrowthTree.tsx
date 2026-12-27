@@ -1,10 +1,8 @@
 import { useEffect, useState } from "react"
-import type { MainSection } from "../App"
 import {
   loadStickerProgress,
   type StickerProgress,
 } from "../lib/journalRewards"
-import { AppHeader, PrimaryNav } from "./AppChrome"
 import "./growth-tree.css"
 
 const asset = (name: string) => `/assets/${name}.svg`
@@ -104,13 +102,7 @@ const pillars = [
   },
 ]
 
-export default function GrowthTree({
-  onBack,
-  onNavigate,
-}: {
-  onBack: () => void
-  onNavigate: (destination: MainSection) => void
-}) {
+export default function GrowthTree() {
   const [selectedStage, setSelectedStage] = useState<StageId>("seedling")
   const [graceInfoOpen, setGraceInfoOpen] = useState(false)
   const [milestoneStatus, setMilestoneStatus] = useState("")
@@ -143,47 +135,17 @@ export default function GrowthTree({
   }, [])
 
   return (
-    <div className="core-page growth-tree-page">
-      <AppHeader section="Journal" />
-
+    <div className="growth-tree-page">
       <main className="gt-main">
         <section className="gt-subheader">
           <div className="gt-nav-row">
-            <div className="gt-back-group">
-              <button
-                type="button"
-                className="gt-back-button"
-                onClick={onBack}
-                aria-label="Go back"
-              >
-                <img src={asset("c48d9")} alt="" />
-              </button>
-              <span>Growth Tree</span>
+            <div className="gt-heading">
+              <h1>Growth Tree</h1>
+              <p>
+                Nurture your inner state with daily consistency &amp; holistic
+                barakah.
+              </p>
             </div>
-
-            <button
-              type="button"
-              className="gt-grace-pill"
-              onClick={() => setGraceInfoOpen((value) => !value)}
-            >
-              <img src={asset("426c2")} alt="" />
-              <span>1 Grace Day Active</span>
-            </button>
-          </div>
-
-          {graceInfoOpen && (
-            <p className="gt-grace-note">
-              Your Streak Shield protects your 14-day garden progress if you
-              miss one day.
-            </p>
-          )}
-
-          <div className="gt-heading">
-            <h1>Spiritual Habit Garden</h1>
-            <p>
-              Nurture your inner state with daily consistency &amp; holistic
-              barakah.
-            </p>
           </div>
         </section>
 
@@ -500,8 +462,6 @@ export default function GrowthTree({
           </div>
         </aside>
       </main>
-
-      <PrimaryNav active="journal" onNavigate={onNavigate} />
     </div>
   )
 }

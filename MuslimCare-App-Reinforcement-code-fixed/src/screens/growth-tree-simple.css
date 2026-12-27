@@ -1,0 +1,38 @@
+@import "./growth-tree.css";
+
+.gts-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 12px 16px 120px;
+}
+
+.gts-tree-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 4px 20px -2px rgb(11 83 69 / 6%);
+}
+
+.gts-stage-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gts-stage-heading strong { color: #00493b; font-family: 'Outfit:SemiBold'; font-size: 18px; line-height: 24px; }
+.gts-stage-heading span { color: #6f7975; font-size: 12px; line-height: 16px; }
+
+.gts-progress { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.gts-progress-copy strong { color: #191c1c; font-family: 'Outfit:SemiBold'; font-size: 14px; line-height: 20px; }
+.gts-progress-copy p { color: #3f4945; font-size: 12px; line-height: 18px; }
+.gts-progress-track { height: 10px; overflow: hidden; border-radius: 999px; background: rgb(0 73 59 / 10%); }
+.gts-progress-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #0e6251, #8bd5bf); transition: width .25s ease; }
+
+.gts-stickers { display: flex; flex-direction: column; gap: 10px; }
+.gts-stickers-heading h2 { color: #00493b; font-family: 'Outfit:SemiBold'; font-size: 20px; line-height: 26px; }
+.gts-stickers-heading span { color: #6f7975; font-size: 12px; line-height: 18px; }
+
+.gts-note { padding: 12px 14px; border-radius: 12px; background: #eceeed; color: #3f4945; font-size: 12px; line-height: 18px; text-align: center; }
+
+@media (max-width: 370px) {
+  .gts-main { padding-inline: 12px; }
+}
