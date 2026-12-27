@@ -307,6 +307,7 @@ export default function JournalDashboard({
   >("text")
   const [breathingDone, setBreathingDone] = useState(true)
   const [adhkarDone, setAdhkarDone] = useState(true)
+  const [verseDone, setVerseDone] = useState(false)
   const [mood, setMood] = useState("Alhamdulillah")
   const [energy, setEnergy] = useState(4)
   const [reflection, setReflection] = useState("")
@@ -794,12 +795,6 @@ export default function JournalDashboard({
               <img src={asset("5540d")} alt="" />
               Friday, 24 Oct • Post-Asr
             </span>
-            <div className="jd-pillar-pills">
-              <span className="pill-physical">Physical</span>
-              <span className="pill-psychological">Psychological</span>
-              <span className="pill-social">Social</span>
-              <span className="pill-spiritual">Spiritual</span>
-            </div>
           </div>
         </section>
 
@@ -1004,6 +999,10 @@ export default function JournalDashboard({
                 <img src={asset("62bc5")} alt="" />
                 Morning Adhkar (Done)
               </span>
+              <span className="linked-badge-green">
+                <img src={asset("3d9df")} alt="" />
+                Daily Verse — Surah Ar-Ra&apos;d (13:28)
+              </span>
             </div>
           </div>
 
@@ -1096,6 +1095,27 @@ export default function JournalDashboard({
               <img
                 className={
                   adhkarDone ? "practice-check done" : "practice-check"
+                }
+                src={asset("f9c84")}
+                alt=""
+              />
+            </button>
+            <button
+              type="button"
+              onClick={() => setVerseDone((value) => !value)}
+            >
+              <span className="practice-badge-icon green">
+                <img src={asset("3d9df")} alt="" />
+              </span>
+              <span className="practice-row-copy">
+                <strong>Daily Verse</strong>
+                <small>
+                  “In the remembrance of Allah do hearts find rest.” — Surah Ar-Ra&apos;d (13:28)
+                </small>
+              </span>
+              <img
+                className={
+                  verseDone ? "practice-check done" : "practice-check"
                 }
                 src={asset("f9c84")}
                 alt=""

@@ -26,7 +26,7 @@ const stages: {
     id: "seedling",
     label: "Seedling",
     days: "Day 1–3",
-    level: "Level 1: Tender Sprout",
+    level: "Level 1",
     xp: 0,
     xpMax: 150,
     progressLabel: "Progress to Rooted Sapling",
@@ -199,7 +199,7 @@ export default function GrowthTree({
             <div className="gt-meta-pills">
               <span className="gt-days-pill">
                 <img src={asset("1d693")} alt="" />
-                14 Days
+                Streak: 14
               </span>
               <span className="gt-protected-pill">
                 <img src={asset("b73c1")} alt="" />
