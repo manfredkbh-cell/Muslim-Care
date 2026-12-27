@@ -446,7 +446,7 @@
 .archive-entry-meta { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
 .archive-entry-meta span { padding: 3px 7px; border-radius: 999px; background: #f2f4f3; color: #6f7975; font-size: 9px; text-transform: capitalize; }
 
-.jd-journal-nav { position: fixed; bottom: 64px; left: 50%; z-index: 41; display: grid; width: min(100%, 430px); height: 64px; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; padding: 4px 10px; transform: translateX(-50%); border-top: 1px solid rgb(0 73 59 / 8%); background: rgb(255 255 255 / 96%); box-shadow: 0 -4px 16px rgb(0 73 59 / 8%); backdrop-filter: blur(24px); }
+.jd-journal-nav { position: fixed; bottom: 64px; left: 50%; z-index: 41; display: grid; width: min(100%, 430px); height: 64px; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; padding: 4px 14px; transform: translateX(-50%); border-top: 1px solid rgb(0 73 59 / 8%); background: rgb(255 255 255 / 96%); box-shadow: 0 -4px 16px rgb(0 73 59 / 8%); backdrop-filter: blur(24px); }
 .jd-journal-nav button { display: flex; min-width: 0; height: 52px; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 12px; color: #3f4945; font-family: 'Outfit:SemiBold'; font-size: 11px; line-height: 14px; }
 .jd-journal-nav button img { width: 18px; height: 18px; object-fit: contain; }
 .jd-journal-nav button.active { background: #0e6251; color: white; }
@@ -736,12 +736,14 @@
 }
 
 .jd-image-heading {
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 10px;
 }
 
 .jd-image-heading > span {
+  width: 100%;
   min-width: 0;
   align-items: center;
   gap: 9px;
@@ -775,18 +777,20 @@
 }
 
 .jd-image-heading > button {
-  flex: none;
+  width: 100%;
+  flex: 0 0 100%;
   align-items: center;
+  justify-content: center;
   gap: 7px;
-  min-height: 40px;
-  padding: 10px 14px;
-  border-radius: 8px;
+  min-height: 52px;
+  padding: 14px 18px;
+  border-radius: 10px;
   background: #a7f1db;
   color: #00493b;
   box-shadow: 0 1px 2px rgb(0 73 59 / 10%);
-  font-family: 'Outfit:Medium';
-  font-size: 12px;
-  line-height: 16px;
+  font-family: 'Outfit:SemiBold';
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .jd-image-heading > button:disabled {
@@ -795,8 +799,8 @@
 }
 
 .jd-image-heading > button img {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
 }
 
 .jd-image-heading > input {

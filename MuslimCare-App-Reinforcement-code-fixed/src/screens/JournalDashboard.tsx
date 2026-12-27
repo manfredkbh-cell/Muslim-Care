@@ -936,11 +936,9 @@ export default function JournalDashboard({
                   <img src="/assets/journal-add-image.svg" alt="" />
                   <span>
                     <strong>Add images to this reflection</strong>
-                    <small>
-                      {images.length
-                        ? `${images.length} of 4 attached`
-                        : "Photos stay with your private journal entry"}
-                    </small>
+                    {images.length > 0 && (
+                      <small>{`${images.length} of 4 attached`}</small>
+                    )}
                   </span>
                 </span>
                 <button
@@ -1033,6 +1031,23 @@ export default function JournalDashboard({
           </div>
         </aside>
 
+        {onOpenGrowthTree && (
+          <button
+            type="button"
+            className="jd-growth-tree-cta"
+            onClick={onOpenGrowthTree}
+          >
+            <span className="jd-growth-tree-copy">
+              <small>SPIRITUAL GROWTH</small>
+              <strong>Open Growth Tree</strong>
+              <span>Level {journalTreeLevel} • View your journal rewards</span>
+            </span>
+            <span className="jd-growth-tree-arrow">
+              <img src={asset("900f6")} alt="" />
+            </span>
+          </button>
+        )}
+
         <button
           type="button"
           className="archive-spotlight-button"
@@ -1056,23 +1071,6 @@ export default function JournalDashboard({
           </span>
           <span className="archive-spotlight-count">{archive.length}</span>
         </button>
-
-        {onOpenGrowthTree && (
-          <button
-            type="button"
-            className="jd-growth-tree-cta"
-            onClick={onOpenGrowthTree}
-          >
-            <span className="jd-growth-tree-copy">
-              <small>SPIRITUAL GROWTH</small>
-              <strong>Open Growth Tree</strong>
-              <span>Level {journalTreeLevel} • View your journal rewards</span>
-            </span>
-            <span className="jd-growth-tree-arrow">
-              <img src={asset("900f6")} alt="" />
-            </span>
-          </button>
-        )}
 
         {archiveOpen && (
           <section
